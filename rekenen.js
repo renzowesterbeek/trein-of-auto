@@ -40,7 +40,7 @@ export const STANDAARD = {
   afschrijving: 750,     // euro per jaar
   kmJaar: 10000,
   spitsExtra: 20,        // % extra autotijd in de spits
-  parkeerMin: 5,         // minuten parkeren en lopen, per enkele rit
+  parkeerMin: 3,         // minuten plek zoeken en betalen, per enkele rit; lopen telt apart
   abonnement: 'geen',    // van jezelf
   abosMee: [],           // van persoon 2, 3, …; leeg = geen
   voor: 'WALK',          // naar het station: WALK of BIKE

@@ -35,7 +35,7 @@ http.createServer(async (q, r) => {
     if (u.pathname === '/api/code' && a.statusCode === 200) a.body = JSON.stringify({ ...JSON.parse(a.body), proef: 'Proef: er gaat geen mail uit. De code is 12345678; beheer@voorbeeld.test is beheerder.' });
     r.writeHead(a.statusCode, { ...a.headers, ...(a.cookies && { 'set-cookie': a.cookies }) }); return r.end(a.body);
   }
-  if (/^\/(beheer|brandstofprijzen)$/.test(u.pathname)) { r.writeHead(301, { location: `${u.pathname}/` }); return r.end(); }
+  if (/^\/(beheer|brandstofprijzen|inloggen)$/.test(u.pathname)) { r.writeHead(301, { location: `${u.pathname}/` }); return r.end(); }
   const f = u.pathname.slice(1) + (u.pathname.endsWith('/') ? 'index.html' : '');
   if (!/^([a-z]+\/)?[a-z]+\.(html|js|svg|css)$/.test(f)) { r.writeHead(404); return r.end(); }
   try { const d = await readFile(new URL(`../${f}`, import.meta.url)); r.writeHead(200, { 'content-type': SOORT[f.split('.').at(-1)], 'cache-control': 'no-store' }); r.end(d); } catch { r.writeHead(404); r.end(); }

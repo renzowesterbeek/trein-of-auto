@@ -22,14 +22,7 @@ h2{font-size:16px;font-weight:700;margin:0 0 10px}
 .stil{min-height:44px;background:none;border:0;padding:0;color:var(--zacht);font-weight:600}
 .login{max-width:400px;margin:clamp(24px,9vh,96px) auto 0}
 .login p{color:var(--zacht);margin:0 0 22px;text-wrap:pretty}.login p b{color:var(--inkt);font-weight:600;overflow-wrap:anywhere}
-.login label{display:block;margin-bottom:6px;font-size:14px;font-weight:600}
-.login input{display:block;width:100%;height:54px;padding:0 15px;border:0;border-radius:14px;background:var(--vlak);font-size:17px;font-weight:600}
-.login .cijfers{font-size:26px;font-weight:800;letter-spacing:.12em;font-variant-numeric:tabular-nums}
-.login input:focus-visible{outline-offset:0}
 .knop{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:12px;border:0;border-radius:14px;background:var(--inkt);color:var(--op-inkt);font-weight:700}
-.knop:disabled{opacity:.55;cursor:default}
-.login .rij{display:flex;justify-content:space-between;gap:12px;margin-top:8px}
-.login .fout{margin:14px 0 0}
 .fout{color:var(--fout)!important;font-weight:600}
 .proef{margin:8px 0 0;color:var(--zacht);font-size:14px}
 .periode{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;max-width:460px;padding:3px;margin:10px 0 18px;border-radius:12px;background:var(--vlak)}
@@ -65,24 +58,7 @@ th,td{padding:7px 0;border-top:1px solid var(--lijn);text-align:right;font-weigh
 <main>
   <header class="kop"><div class="merk"><a href="../"><img src="../icon.svg" alt="">Trein of auto</a></div><nav aria-label="Pagina's"><a href="../brandstofprijzen/">Brandstofprijzen</a></nav><button class="stil" id="uit" type="button" hidden>Log uit</button></header>
   <section class="login" id="login" hidden>
-    <form id="stap-mail" novalidate>
-      <h1>Inloggen</h1>
-      <p>Vul je mailadres in. Je krijgt een code om mee in te loggen.</p>
-      <label for="mail">Mailadres</label>
-      <input id="mail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required>
-      <button class="knop" type="submit">Stuur code</button>
-    </form>
-    <form id="stap-code" novalidate hidden>
-      <h1>Vul de code in</h1>
-      <p>Heeft <b id="naar"></b> een account, dan staat de code binnen een minuut in je mail. Kijk ook bij spam.</p>
-      <label for="code">Code</label>
-      <input id="code" class="cijfers" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required>
-      <button class="knop" type="submit">Log in</button>
-      <div class="rij"><button class="stil" id="opnieuw" type="button">Stuur nieuwe code</button><button class="stil" id="ander-mail" type="button">Ander mailadres</button></div>
-    </form>
-    <div id="geen-toegang" hidden><h1>Geen toegang</h1><p>Je bent ingelogd, maar dit account mag de bezoekcijfers niet zien.</p><button class="knop" id="ander" type="button">Ander account gebruiken</button></div>
-    <p class="fout" id="login-fout" role="alert" hidden></p>
-    <p class="proef" id="login-proef" hidden></p>
+    <div id="geen-toegang"><h1>Geen toegang</h1><p>Je bent ingelogd, maar dit account mag de bezoekcijfers niet zien.</p><button class="knop" id="ander" type="button">Ander account gebruiken</button></div>
   </section>
   <div id="pagina" hidden>
     <h1>Bezoek</h1>
@@ -106,40 +82,12 @@ const MAAT = { bezoekers: ['Bezoekers', 'ub'], weergaven: ['Geopend', 'uw'], ver
 const EEN = { bezoekers: ['bezoeker', 'bezoekers'], weergaven: ['keer geopend', 'keer geopend'], vergelijkingen: ['vergelijking', 'vergelijkingen'] };
 let dagen = 30, maat = 'bezoekers', data = null, beurt = 0;
 
-// ---------- inloggen: eerst het mailadres, dan de code ----------
-const STAPPEN = ['stap-mail', 'stap-code', 'geen-toegang'];
-function stap(naam, fout = '') {
-  $('pagina').hidden = $('uit').hidden = true; $('login').hidden = false;
-  for (const s of STAPPEN) $(s).hidden = s !== naam; meldFout(fout);
-  (naam === 'stap-mail' ? $('mail') : naam === 'stap-code' ? $('code') : $('ander')).focus({ preventScroll: true });
-}
-const meldFout = t => { $('login-fout').textContent = t; $('login-fout').hidden = !t; };
-async function stuur(pad, o, knop, tekst) {
-  const eerst = knop.textContent; knop.disabled = true; knop.textContent = tekst; meldFout('');
-  try { const r = await fetch(pad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o), signal: AbortSignal.timeout(20000) }); return { status: r.status, ...await r.json().catch(() => ({})) }; }
-  catch { return { status: 0, fout: 'Geen verbinding. Probeer het opnieuw.' }; }
-  finally { knop.disabled = false; knop.textContent = eerst; }
-}
-async function vraagCode(knop) {
-  const mail = $('mail').value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { meldFout('Vul een geldig mailadres in.'); $('mail').focus(); return; }
-  const r = await stuur('/api/code', { mail }, knop, 'Code wordt verstuurd'); if (!r.ok) return meldFout(r.fout ?? 'Er ging iets mis. Probeer het opnieuw.');
-  $('naar').textContent = mail; $('code').value = ''; $('login-proef').textContent = r.proef ?? ''; $('login-proef').hidden = !r.proef; stap('stap-code');
-}
-$('stap-mail').onsubmit = e => { e.preventDefault(); vraagCode(e.target.querySelector('.knop')); };
-$('opnieuw').onclick = e => vraagCode(e.target);
-$('ander-mail').onclick = () => stap('stap-mail');
-$('stap-code').onsubmit = async e => {
-  e.preventDefault(); const r = await stuur('/api/inlog', { code: $('code').value }, e.target.querySelector('.knop'), 'Code wordt gecontroleerd');
-  if (r.ok) { $('code').value = ''; $('login-proef').hidden = true; return laad(); }
-  if (r.status === 410) return stap('stap-mail', r.fout);
-  meldFout(r.fout ?? 'Er ging iets mis. Probeer het opnieuw.'); $('code').select();
-};
 async function laad() {
   const mijn = ++beurt; $('inhoud').classList.add('laadt');
   try {
     const r = await fetch(`/api/cijfers?dagen=${dagen}`); if (mijn !== beurt) return;
-    if (r.status === 403) return stap('geen-toegang');
-    if (r.status === 401) return stap('stap-mail');
+    if (r.status === 403) { $('pagina').hidden = true; $('login').hidden = $('uit').hidden = false; return; }
+    if (r.status === 401) return location.replace('../inloggen/?naar=beheer');
     if (!r.ok) throw 0;
     data = await r.json(); if (mijn !== beurt) return;
     $('login').hidden = true; $('pagina').hidden = $('uit').hidden = false; $('proef').hidden = !data.proef; $('melding').hidden = true; teken();
@@ -195,7 +143,7 @@ function grafiek(p) {
   vak.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); wijs(nu + d); } };
 }
 $('periode').onclick = e => { const b = e.target.closest('button'); if (b) { dagen = +b.dataset.d; laad(); } };
-$('uit').onclick = $('ander').onclick = async () => { await fetch('/api/uit', { method: 'POST' }).catch(() => {}); data = null; $('mail').value = ''; laad(); };
+$('uit').onclick = $('ander').onclick = async () => { await fetch('/api/uit', { method: 'POST' }).catch(() => {}); localStorage.removeItem('toa-account'); location.replace('../inloggen/?naar=beheer'); };
 $('zelf').checked = !!localStorage.getItem('toa-niet-tellen');
 $('zelf').onchange = e => e.target.checked ? localStorage.setItem('toa-niet-tellen', '1') : localStorage.removeItem('toa-niet-tellen');
 let breed = innerWidth; addEventListener('resize', () => { if (data && innerWidth !== breed) { breed = innerWidth; grafiek(punten()); } });

@@ -33,8 +33,8 @@ test('Weekend Vrij: gratis in het weekend, vol tarief doordeweeks, meereizigers 
 test('autorit van 100 km met de voorbeeldauto bij 10.000 km per jaar', () => {
   const S = { ...r.STANDAARD, afschrijving: 756, kmJaar: 10000 };
   const a = r.autoRit(100, 60, di10, S);
-  bijna(a.brandstof, 11.89); bijna(a.slijtage, 3); bijna(a.onderhoud, 4.5); bijna(a.co2Uitlaat + a.co2Productie, a.co2, 1e-9); bijna(a.afschrijving, 7.56); bijna(a.kosten, 26.95); bijna(a.co2, 15.97); bijna(a.minuten, 65);
-  bijna(r.autoRit(100, 60, di8, S).minuten, 77);
+  bijna(a.brandstof, 11.89); bijna(a.slijtage, 3); bijna(a.onderhoud, 4.5); bijna(a.co2Uitlaat + a.co2Productie, a.co2, 1e-9); bijna(a.afschrijving, 7.56); bijna(a.kosten, 26.95); bijna(a.co2, 15.97); bijna(a.minuten, 63);
+  bijna(r.autoRit(100, 60, di8, S).minuten, 75);
 });
 const plek = (name, lat, lon) => ({ name, lat, lon });
 const leg = (mode, a, b, t, agencyName, extra = {}) => ({ mode, from: a, to: b, startTime: t.toISOString(), agencyName, ...extra });

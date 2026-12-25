@@ -214,6 +214,8 @@ dialog::backdrop{background:rgba(6,13,29,.55)}
 dialog p{margin:2px 0 8px;color:var(--zacht)}
 dialog .rij>label{flex:1 1 auto}
 dialog .rij input{width:92px;flex:none}
+dialog .acc{margin-top:10px;padding-top:14px;border-top:1px solid var(--lijn);color:var(--zacht);font-size:14px;text-wrap:pretty}
+.acc :is(a,button){display:inline;padding:8px 0;border:0;background:none;color:var(--inkt);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 dialog .ga{margin-top:18px}
 .stil{display:block;margin:6px auto 0;min-height:44px;background:none;border:0;color:var(--zacht);font-weight:600}
 @media(min-width:500px){dialog{margin:auto;border-radius:24px}}
@@ -358,7 +360,7 @@ dialog[open]::backdrop{opacity:1}
     <details class="vraag"><summary>Wanneer is een P+R slim?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Als het parkeren op je bestemming duur is. De app toont een P+R zodra de hele reis minstens € 1 goedkoper is dan met de auto tot de deur.</p></details>
     <details class="vraag"><summary>OV of OV-fiets vanaf het station?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Bij een retour rekent de app beide door en zegt welke het beste past. Een minuut reistijd telt daarbij voor 15 cent per persoon.</p></details>
     <details class="vraag"><summary>Zitten files erin?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Actuele files zitten er niet in. In de spits rekent de app standaard 20% extra autotijd. Dat percentage kun je aanpassen.</p></details>
-    <details class="vraag"><summary>Wat gebeurt er met mijn gegevens?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Je instellingen en laatste ritten blijven in je eigen browser. Om je reis te berekenen gaan de plaatsen die je invult naar de diensten onderaan deze pagina. De app telt hoe vaak hij wordt geopend, via welke site je komt, op wat voor apparaat, met hoeveel personen je vergelijkt, of het een retour is, en of trein, auto of P+R het advies was. Je adressen en ritten worden daarbij niet vastgelegd. Van je IP-adres maakt de teller een code die na twee dagen is gewist; de hosting bewaart het IP-adres wel in haar eigen logboek. Als bezoeker krijg je geen cookies of advertenties.</p></details>
+    <details class="vraag"><summary>Wat gebeurt er met mijn gegevens?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Je instellingen en laatste ritten blijven in je eigen browser. Log je in met een account, dan worden alleen je instellingen ook daar bewaard. Om je reis te berekenen gaan de plaatsen die je invult naar de diensten onderaan deze pagina. De app telt hoe vaak hij wordt geopend, via welke site je komt, op wat voor apparaat, met hoeveel personen je vergelijkt, of het een retour is, en of trein, auto of P+R het advies was. Je adressen en ritten worden daarbij niet vastgelegd. Van je IP-adres maakt de teller een code die na twee dagen is gewist; de hosting bewaart het IP-adres wel in haar eigen logboek. Zonder account krijg je geen cookies; met een account één, om ingelogd te blijven. Er zijn geen advertenties.</p></details>
   </section>
 
   <footer>Reisadvies van <a href="https://transitous.org/sources/">Transitous</a>, autoroute van <a href="https://project-osrm.org/">OSRM</a>, adressen van <a href="https://www.pdok.nl/">PDOK</a>, parkeerplekken en straattarieven van de <a href="https://opendata.rdw.nl/">RDW</a>, garage- en P+R-prijzen van gemeenten en exploitanten (<span id="peil"></span>), <a href="brandstofprijzen/">benzineprijs</a> van het <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS</a>. Kaartgegevens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.<br><a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> en <a href="https://github.com/renzowesterbeek/trein-of-auto/issues">contact</a> via GitHub. <a href="beheer/" rel="nofollow">Beheer</a></footer>
@@ -367,9 +369,10 @@ dialog[open]::backdrop{opacity:1}
 <dialog id="inst" aria-labelledby="inst-t">
   <form method="dialog" id="inst-form">
     <h2 id="inst-t">Instellingen</h2>
-    <p>Blijft op dit apparaat staan.</p>
+    <p id="inst-waar"></p>
     <div id="inst-velden"></div>
     <button class="ga" value="ok">Bewaar</button><button class="stil" type="button" id="herstel">Standaard terugzetten</button>
+    <div class="acc" id="acc"></div>
   </form>
 </dialog>
 
@@ -393,6 +396,8 @@ const icoon = n => `<svg class="ic" aria-hidden="true"><use href="#ic-${n}"/></s
 const lokaal = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 let inst = { ...STANDAARD, ...lees('inst', {}) };
+// De oude standaard van 5 minuten telde lopen deels dubbel; wie die had, krijgt één keer de nieuwe.
+if (!lees('parkeer3', 0)) { if (inst.parkeerMin === 5) { inst.parkeerMin = STANDAARD.parkeerMin; bewaar('inst', inst); } bewaar('parkeer3', 1); }
 // Benzineprijs: gemiddelde van het CBS, tenzij iemand zelf een prijs invult. Oudere instellingen kennen de vlag nog niet.
 let cbs = lees('cbs', null);
 inst.benzineZelf ??= inst.benzine !== STANDAARD.benzine;
@@ -954,7 +959,7 @@ const VELDEN = [
   ['onderhoud', 'Onderhoud, € per jaar'], ['onderhoudKm', 'Deel onderhoud per km, %'],
   ['afschrijving', 'Afschrijving, € per jaar'],
   ['fietsMax', 'Maximaal fietsen, min per stuk'],
-  ['parkeerMin', 'Parkeren en lopen, min per rit'], ['spitsExtra', 'Extra autotijd in de spits, %'],
+  ['parkeerMin', 'Parkeren, min per rit'], ['spitsExtra', 'Extra autotijd in de spits, %'],
 ];
 function tekenInst(s) {
   $('inst-velden').innerHTML = VELDEN.map(([k, n]) => `<div class="rij"><label for="i-${k}">${n}${k === 'benzine' ? '<small id="benzine-bron"></small>' : ''}</label><input id="i-${k}" inputmode="decimal" value="${esc(komma(s[k]))}"></div>`).join('');
@@ -975,7 +980,40 @@ function tekenBenzine(typt = false) {
     bron.replaceChildren('Eigen prijs. ', terug);
   }
 }
-$('open-inst').onclick = () => { tekenInst(inst); $('inst').showModal(); haalPompprijs(); };
+// ---------- account: alleen de instellingen, nooit ritten of adressen ----------
+const DEEL = ['verbruik', 'benzineZelf', 'benzine', 'kmJaar', 'slijtage', 'onderhoud', 'onderhoudKm', 'afschrijving', 'fietsMax', 'parkeerMin', 'spitsExtra', 'abonnement', 'abosMee', 'voor', 'na'];
+const deelbaar = i => Object.fromEntries(DEEL.filter(k => i[k] !== undefined && (k !== 'benzine' || i.benzineZelf)).map(k => [k, i[k]]));
+let gelijk = lees('gelijk', null), stuurKlok, bezig = false, nogEens = false, gehaald = 0; // gelijk: wat dit apparaat en het account het laatst samen hadden
+const metAccount = () => !!lees('account', 0), afdruk = () => JSON.stringify(deelbaar(inst));
+function naarAccount() { if (metAccount()) { clearTimeout(stuurKlok); stuurKlok = setTimeout(gelijkMaken, 600); } }
+async function gelijkMaken() {
+  if (!metAccount()) return; if (bezig) { nogEens = true; return; } bezig = true; gehaald = Date.now();
+  try {
+    let r = await fetch('/api/instellingen', { signal: AbortSignal.timeout(10000) });
+    if (r.status === 401) { bewaar('account', 0); bewaar('gelijk', gelijk = null); return; }
+    if (!r.ok) return; const d = await r.json(), hier = afdruk();
+    if (d.instellingen && (!gelijk || (hier === gelijk.j && d.op !== gelijk.op))) { neemOver(d.instellingen); gelijk = { op: d.op, j: afdruk() }; }
+    else if (!d.instellingen || hier !== gelijk.j) {
+      r = await fetch('/api/instellingen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: `{"instellingen":${hier}}`, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return; gelijk = { op: (await r.json()).op, j: hier };
+    }
+    bewaar('gelijk', gelijk);
+  } catch {} // zonder verbinding gaat het bij het volgende bezoek alsnog
+  finally { bezig = false; if ($('inst').open) tekenAccount(); if (nogEens) { nogEens = false; naarAccount(); } }
+}
+function neemOver(i) {
+  const reis = inst.voor + inst.na; inst = { ...inst, ...i }; if (!inst.benzineZelf) inst.benzine = benzineAuto(); bewaar('inst', inst);
+  for (const k of ['voor', 'na']) { const r = document.querySelector(`[name=${k}][value=${inst[k]}]`); if (r) r.checked = true; }
+  tekenAbo(); if (laatste && !$('uitslag').hidden) { if (reis !== inst.voor + inst.na) $('form').requestSubmit(); else toon(); }
+}
+function tekenAccount() {
+  const a = metAccount(); $('inst-waar').textContent = a ? 'Gelijk op al je apparaten waar je bent ingelogd.' : 'Blijft op dit apparaat staan.';
+  $('acc').innerHTML = a ? 'Je bent ingelogd. Je ritten blijven op dit apparaat. <button type="button" id="acc-uit">Log uit</button>' : 'Heb je een account? <a href="inloggen/">Log in</a> om deze instellingen op al je apparaten te gebruiken.';
+  if (a) $('acc-uit').onclick = async () => { await fetch('/api/uit', { method: 'POST' }).catch(() => {}); clearTimeout(stuurKlok); bewaar('account', 0); bewaar('gelijk', gelijk = null); tekenAccount(); };
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - gehaald > 60000) gelijkMaken(); });
+addEventListener('online', gelijkMaken);
+$('open-inst').onclick = () => { tekenInst(inst); tekenAccount(); $('inst').showModal(); haalPompprijs(); };
 $('herstel').onclick = () => tekenInst({ ...STANDAARD, benzine: benzineAuto(), benzineZelf: false });
 $('inst-form').onsubmit = () => {
   const n = { ...inst };
@@ -986,7 +1024,7 @@ $('inst-form').onsubmit = () => {
   wijzig(n);
 };
 // Het abonnement staat in het hoofdscherm en werkt direct door in de uitslag.
-function wijzig(n) { inst = { ...inst, ...n }; bewaar('inst', inst); tekenAbo(); if (laatste && !$('uitslag').hidden) toon(); }
+function wijzig(n) { inst = { ...inst, ...n }; bewaar('inst', inst); naarAccount(); tekenAbo(); if (laatste && !$('uitslag').hidden) toon(); }
 const abosVan = n => Array.from({ length: n }, (_, i) => (i ? inst.abosMee[i - 1] : inst.abonnement) || 'geen');
 function tekenAbo() {
   const abos = abosVan(personen);
@@ -995,7 +1033,7 @@ function tekenAbo() {
 }
 for (const k of ['voor', 'na']) document.querySelectorAll(`[name=${k}]`).forEach(r => {
   r.checked = r.value === inst[k];
-  r.onchange = () => { inst = { ...inst, [k]: r.value }; bewaar('inst', inst); if (laatste && !$('uitslag').hidden) $('form').requestSubmit(); };
+  r.onchange = () => { inst = { ...inst, [k]: r.value }; bewaar('inst', inst); naarAccount(); if (laatste && !$('uitslag').hidden) $('form').requestSubmit(); };
 });
 $('abos').onchange = e => {
   const p = +e.target.dataset.p, v = e.target.value;
@@ -1003,7 +1041,7 @@ $('abos').onchange = e => {
   $('abos').querySelector(`[data-p="${p}"]`).focus(); // lijst is opnieuw getekend
 };
 zetPersonen(1);
-haalPompprijs();
+haalPompprijs(); gelijkMaken();
 
 locatie(false);
 { let b = new URLSearchParams(location.search).get('utm_source'); try { b ||= new URL(document.referrer).hostname; } catch {} telmee('open', { b: b ?? '' }); }

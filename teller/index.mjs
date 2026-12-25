@@ -24,6 +24,11 @@ const opslag = {
     const k = Object.keys(n);
     await db.send(new UpdateItemCommand({ TableName, Key: { pk: { S: 'dag' }, sk: { S: d } }, UpdateExpression: `ADD ${k.map((_, i) => `#${i} :${i}`).join(', ')}`, ExpressionAttributeNames: Object.fromEntries(k.map((x, i) => [`#${i}`, x])), ExpressionAttributeValues: Object.fromEntries(k.map((x, i) => [`:${i}`, { N: String(n[x]) }])) }));
   },
+  async leesAccount(w) {
+    const x = (await db.send(new GetItemCommand({ TableName, Key: { pk: { S: 'account' }, sk: { S: w } }, ConsistentRead: true }))).Item;
+    return x ? { i: x.i.S, op: +x.op.N } : null;
+  },
+  bewaarAccount: (w, i, op) => db.send(new PutItemCommand({ TableName, Item: { pk: { S: 'account' }, sk: { S: w }, i: { S: i }, op: { N: String(op) } } })),
   async lees(a, b) {
     const uit = []; let ExclusiveStartKey;
     do {

@@ -1,7 +1,7 @@
 // Telt bezoek zonder cookies en zonder ritten. Regelt ook het inloggen; de cijfers zijn alleen voor accounts met de rol beheer.
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
 
-const DAG = 864e5, SESSIE = 12 * 3600;
+const DAG = 864e5, SESSIE = 90 * 86400, BEHEER = 12 * 3600e3; // ingelogd blijven voor je instellingen: 90 dagen; de cijfers zien: 12 uur
 const b64 = x => Buffer.from(x).toString('base64url');
 export const dagVan = d => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
 const uurVan = d => d.toLocaleString('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hour12: false }).slice(0, 2);
@@ -15,6 +15,20 @@ export function bronVan(host, eigen) {
 }
 const BOT = /bot|crawl|spider|slurp|headless|preview|lighthouse|monitor|curl|wget|python|axios|node-fetch/i;
 const apparaat = ua => /ipad|tablet/i.test(ua) ? 'Tablet' : /mobi|iphone|android/i.test(ua) ? 'Telefoon' : 'Computer';
+
+// Alleen deze instellingen gaan naar een account, binnen redelijke grenzen. Ritten en adressen horen er niet bij.
+const GRENS = { verbruik: [.1, 200], benzine: [0, 20], slijtage: [0, 50], onderhoud: [0, 1e6], onderhoudKm: [0, 100], afschrijving: [0, 1e6], kmJaar: [1, 1e6], spitsExtra: [0, 500], parkeerMin: [0, 600], fietsMax: [0, 600] };
+const ABOS = ['geen', 'dalvoordeel', 'weekendvrij', 'weekendvrijdal', 'dalvrij', 'altijdvrij'];
+export function schoon(x) {
+  const uit = {}; if (!x || typeof x !== 'object') return uit;
+  for (const [k, [a, b]] of Object.entries(GRENS)) if (typeof x[k] === 'number' && x[k] >= a && x[k] <= b) uit[k] = x[k];
+  if (ABOS.includes(x.abonnement)) uit.abonnement = x.abonnement;
+  if (Array.isArray(x.abosMee)) uit.abosMee = x.abosMee.slice(0, 4).map(a => ABOS.includes(a) ? a : 'geen');
+  if (['WALK', 'BIKE'].includes(x.voor)) uit.voor = x.voor; if (['WALK', 'BIKE', 'OV'].includes(x.na)) uit.na = x.na;
+  if (typeof x.benzineZelf === 'boolean') uit.benzineZelf = x.benzineZelf;
+  if (uit.benzineZelf !== true) delete uit.benzine; // dan geldt de prijs van het CBS
+  return uit;
+}
 
 export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
   const site = new URL(env.SITE), eigen = site.hostname.replace(/^www\./, '');
@@ -66,7 +80,7 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
   };
   const hash = mail => createHmac('sha256', env.CLIENT_SECRET).update(mail + env.CLIENT_ID).digest('base64');
   const log = (wat, waarom) => env.STIL || console.log(`${wat}: ${waarom}`);
-  const invoer = e => { const t = e.isBase64Encoded ? Buffer.from(e.body ?? '', 'base64').toString() : e.body ?? ''; if (t.length > 500) return {}; try { return JSON.parse(t) ?? {}; } catch { return {}; } };
+  const invoer = e => { const t = e.isBase64Encoded ? Buffer.from(e.body ?? '', 'base64').toString() : e.body ?? ''; if (t.length > 2000) return {}; try { return JSON.parse(t) ?? {}; } catch { return {}; } };
   // Rem per adres van de bezoeker en per mailadres; beide staan alleen als onleesbare code in de database en verdwijnen na twee dagen.
   const teveel = async (soort, wie, max) => await opslag.aantal(dagVan(nu()), `${soort}#${teken(`${soort}|${wie}`).slice(0, 22)}`) > max;
 
@@ -89,12 +103,19 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     const wie = await claims(r.AuthenticationResult?.IdToken);
     if (!wie) { log('login mislukt', r.fout ?? 'inlogbewijs ongeldig'); return uit(401, { fout: 'Deze code klopt niet of is verlopen.' }); }
     // Tokens worden niet bewaard; de eigen sessie is genoeg.
-    return uit(200, { ok: true }, { cookies: [koek('toa-code', '', 0), koek('toa', verpak('sessie', { wie: wie.sub, beheer: [].concat(wie['cognito:groups'] ?? []).includes('beheer') }, SESSIE), SESSIE)] });
+    return uit(200, { ok: true }, { cookies: [koek('toa-code', '', 0), koek('toa', verpak('sessie', { wie: wie.sub, sinds: +nu(), beheer: [].concat(wie['cognito:groups'] ?? []).includes('beheer') }, SESSIE), SESSIE)] });
   }
   const account = c => open('sessie', c['__Host-toa']);
 
+  async function instellingen(e, c) {
+    const s = account(c); if (!s) return uit(401, { fout: 'Log eerst in.' });
+    if (e.requestContext.http.method === 'GET') { const r = await opslag.leesAccount(s.wie); return uit(200, { instellingen: r ? schoon(JSON.parse(r.i)) : null, op: r?.op ?? 0 }); }
+    if (await teveel('bewaar', s.wie, 500)) return uit(429, { fout: 'Te vaak bewaard. Probeer het later opnieuw.' });
+    const i = schoon(invoer(e).instellingen); if (!Object.keys(i).length) return uit(400, { fout: 'Geen geldige instellingen.' });
+    const op = +nu(); await opslag.bewaarAccount(s.wie, JSON.stringify(i), op); return uit(200, { op });
+  }
   async function cijfers(q, c) {
-    const s = account(c); if (!s) return uit(401, { fout: 'Log eerst in.' }); if (s.beheer !== true) return uit(403, { fout: 'Dit account heeft geen toegang.' });
+    const s = account(c); if (!s) return uit(401, { fout: 'Log eerst in.' }); if (s.beheer !== true) return uit(403, { fout: 'Dit account heeft geen toegang.' }); if (!(+nu() - s.sinds < BEHEER)) return uit(401, { fout: 'Log opnieuw in.' });
     const dagen = { 1: 1, 7: 7, 30: 30, 364: 364 }[q.dagen] ?? 30, t = nu(), rij = [];
     const midden = new Date(`${dagVan(t)}T12:00:00Z`);
     for (let i = dagen * 2 - 1; i >= 0; i--) rij.push(dagVan(new Date(midden - i * DAG)));
@@ -110,9 +131,10 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     const weg = `${e.requestContext?.http?.method} ${(e.rawPath ?? '/').replace(/\/$/, '')}`;
     try {
       if (weg === 'POST /api/tel') return await tel(e, h);
-      if (['POST /api/code', 'POST /api/inlog', 'POST /api/uit'].includes(weg) && h.origin !== site.origin) return uit(403, { fout: 'Niet toegestaan.' });
+      if (['POST /api/code', 'POST /api/inlog', 'POST /api/uit', 'POST /api/instellingen'].includes(weg) && h.origin !== site.origin) return uit(403, { fout: 'Niet toegestaan.' });
       if (weg === 'POST /api/code') return await code(e, h);
       if (weg === 'POST /api/inlog') return await inloggen(e, h, c);
+      if (weg === 'GET /api/instellingen' || weg === 'POST /api/instellingen') return await instellingen(e, c);
       if (weg === 'GET /api/cijfers') return await cijfers(q, c);
       if (weg === 'POST /api/uit') return uit(200, { ok: true }, { cookies: [koek('toa', '', 0), koek('toa-code', '', 0)] });
       return uit(404, { fout: 'Bestaat niet.' });
@@ -122,8 +144,10 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
 
 // Opslag in het geheugen, voor de tests en de lokale proef.
 export function geheugen() {
-  const n = new Map(), gezien = new Set(), aantal = new Map(), zout = new Map();
+  const n = new Map(), gezien = new Set(), aantal = new Map(), zout = new Map(), accounts = new Map();
   return {
+    leesAccount: async w => accounts.get(w) ?? null,
+    bewaarAccount: async (w, i, op) => { accounts.set(w, { i, op }); },
     zout: async d => zout.get(d) ?? (zout.set(d, b64(randomBytes(24))), zout.get(d)),
     aantal: async (d, w) => { const k = d + w; aantal.set(k, (aantal.get(k) ?? 0) + 1); return aantal.get(k); },
     eerste: async (d, w, s) => { const k = d + w + s; if (gezien.has(k)) return false; gezien.add(k); return true; },

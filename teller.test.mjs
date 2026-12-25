@@ -95,5 +95,26 @@ test('vervalste of verlopen sessies komen er niet in', async () => {
   const [p, h] = s.slice('__Host-toa='.length).split('.'), anders = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(p, 'base64url')), wie: 'ander' })).toString('base64url'); assert.equal(await lees(`__Host-toa=${anders}.${h}`), 401);
   const l = (await o.vraag()).cookies[0].split(';')[0]; assert.equal(await lees(l.replace('toa-code', 'toa')), 401); // het codekoekje is geen sessie
   const u = await o.post('/api/uit', {}); assert.match(u.cookies[0], /__Host-toa=; .*Max-Age=0/);
-  o.klok.t = new Date('2026-12-25T22:00:01Z'); assert.equal(await lees(s), 401); // na twaalf uur
+  const inst = () => o.roep('GET', '/api/instellingen', { cookies: [s] }).then(x => x.statusCode);
+  o.klok.t = new Date('2026-12-25T21:59:00Z'); assert.equal(await lees(s), 200);
+  o.klok.t = new Date('2026-12-25T22:00:01Z'); assert.equal(await lees(s), 401); assert.equal(await inst(), 200); // cijfers twaalf uur, instellingen negentig dagen
+  o.klok.t = new Date('2027-03-26T10:00:00Z'); assert.equal(await inst(), 401);
+});
+test('instellingen horen bij één account en bevatten nooit ritten', async () => {
+  const o = opzet(), s = sessie(await o.inloggen()), lees = c => o.roep('GET', '/api/instellingen', { cookies: c ? [c] : [] }), zet = (i, c = s, x = {}) => o.post('/api/instellingen', { instellingen: i }, { cookies: c ? [c] : [], ...x });
+  assert.deepEqual(JSON.parse((await lees(s)).body), { instellingen: null, op: 0 });
+  const r = await zet({ verbruik: 16, abonnement: 'weekendvrij', abosMee: ['dalvoordeel', 'hack', 'geen', 'geen', 'geen'], voor: 'BIKE', na: 'OV', benzine: 1.95, benzineZelf: true, van: 'Domplein 1', ritten: [1], kmJaar: 0, onderhoud: 'veel', wie: 'ander' });
+  assert.equal(r.statusCode, 200);
+  const g = JSON.parse((await lees(s)).body); assert.equal(g.op, JSON.parse(r.body).op);
+  assert.deepEqual(g.instellingen, { verbruik: 16, benzine: 1.95, abonnement: 'weekendvrij', abosMee: ['dalvoordeel', 'geen', 'geen', 'geen'], voor: 'BIKE', na: 'OV', benzineZelf: true });
+  await zet({ verbruik: 16, benzine: 2.09, benzineZelf: false }); assert.deepEqual(JSON.parse((await lees(s)).body).instellingen, { verbruik: 16, benzineZelf: false });
+  assert.equal((await lees()).statusCode, 401); assert.equal((await zet({ verbruik: 9 }, null)).statusCode, 401);
+  assert.equal((await zet({ verbruik: 9 }, s, { headers: { origin: 'https://kwaad.test' } })).statusCode, 403);
+  for (const x of [null, {}, [], 'x', { verbruik: -1 }, { a: 'x'.repeat(3000) }]) assert.equal((await zet(x)).statusCode, 400);
+  assert.equal(JSON.parse((await lees(s)).body).instellingen.verbruik, 16);
+  const l = (await o.vraag()).cookies[0].split(';')[0]; assert.equal((await lees(l.replace('toa-code', 'toa'))).statusCode, 401);
+});
+test('een ander account ziet jouw instellingen niet', async () => {
+  const a = opzet(), s = sessie(await a.inloggen()); await a.post('/api/instellingen', { instellingen: { verbruik: 11 } }, { cookies: [s] });
+  assert.equal((await a.opslag.leesAccount('ik')).i, '{"verbruik":11}'); assert.equal(await a.opslag.leesAccount('ander'), null);
 });
