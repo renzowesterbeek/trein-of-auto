@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bezoek, Trein of auto</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1626" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--grond:#fff;--vlak:#f1f4f9;--inkt:#0c1b3a;--op-inkt:#fff;--zacht:#56627a;--lijn:#e1e6ee;--reeks:#1450b4;--fout:#b3261e;--goed:#0b6b3a;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--grond:#0e1626;--vlak:#19243b;--inkt:#f0f3fa;--op-inkt:#0e1626;--zacht:#a3aec4;--lijn:#293650;--reeks:#6f9bff;--fout:#ff9d85;--goed:#6fd3a0}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--grond);color:var(--inkt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:960px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 40px}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--reeks);outline-offset:2px}
+header{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+h1{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0}
+h2{font-size:16px;font-weight:700;margin:0 0 10px}
+.stil{min-height:44px;background:none;border:0;padding:0;color:var(--zacht);font-weight:600}
+.login{max-width:380px;margin:18vh auto 0}
+.login h2{font-size:30px;letter-spacing:-.03em;font-weight:800;margin:0 0 6px}.login p{color:var(--zacht);margin:0 0 20px}
+.knop{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:var(--inkt);color:var(--op-inkt);font-weight:700;text-decoration:none}
+.fout{color:var(--fout)!important;font-weight:600}
+.proef{margin:8px 0 0;color:var(--zacht);font-size:14px}
+.periode{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;max-width:460px;padding:3px;margin:10px 0 18px;border-radius:12px;background:var(--vlak)}
+.periode button{min-height:44px;border:0;border-radius:10px;background:none;color:var(--zacht);font-size:14px;font-weight:600;white-space:nowrap}
+.periode [aria-pressed=true]{background:var(--inkt);color:var(--op-inkt)}
+#inhoud{transition:opacity .15s}#inhoud.laadt{opacity:.5}
+.tegels{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.tegel{display:block;width:100%;padding:12px 0 10px;border:0;border-top:3px solid var(--lijn);background:none;text-align:left}
+button.tegel[aria-pressed=true]{border-top-color:var(--reeks)}
+.tegel span{display:block;color:var(--zacht);font-size:14px}.tegel b{display:block;font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.03em}
+.tegel small{font-size:13px;color:var(--zacht)}
+.beeld{position:relative;margin:16px 0 0;touch-action:pan-y}
+.beeld svg{display:block;width:100%;height:240px;overflow:visible}
+.beeld text{fill:var(--zacht);font-size:12px;font-variant-numeric:tabular-nums}
+.tip{position:absolute;top:0;padding:7px 10px;border-radius:10px;background:var(--inkt);color:var(--op-inkt);font-size:13px;pointer-events:none;white-space:nowrap;transform:translateX(-50%)}.tip b{display:block;font-size:16px}
+.lijsten{display:grid;gap:30px;margin-top:34px}
+.staaf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:7px 0;font-size:15px}
+.staaf span{overflow-wrap:anywhere}.staaf b{font-variant-numeric:tabular-nums}
+.staaf i{grid-column:1/-1;height:8px;min-width:2px;border-radius:0 4px 4px 0;background:var(--reeks)}
+.leeg{color:var(--zacht);margin:0}
+details{margin-top:34px;border-block:1px solid var(--lijn)}summary{padding:13px 0;font-weight:600;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 0;border-top:1px solid var(--lijn);text-align:right;font-weight:400}th:first-child{text-align:left}thead th{color:var(--zacht);border:0}
+.zelf{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;font-weight:600}.zelf input{width:22px;height:22px;accent-color:var(--reeks)}
+.noot{color:var(--zacht);font-size:13px;margin:12px 0 0;max-width:62ch;text-wrap:pretty}
+@media(min-width:720px){.tegels{grid-template-columns:repeat(4,1fr)}.lijsten{grid-template-columns:1fr 1fr;gap:34px 48px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section class="login" id="login" hidden>
+    <h2>Bezoek bekijken</h2>
+    <p id="login-tekst">Alleen voor beheerders van Trein of auto.</p>
+    <a class="knop" href="/api/login">Log in</a>
+    <button class="stil" id="ander" type="button" hidden>Met een ander account inloggen</button>
+  </section>
+  <div id="pagina" hidden>
+    <header><h1>Bezoek</h1><button class="stil" id="uit" type="button">Log uit</button></header>
+    <p class="proef" id="proef" hidden>Voorbeeldcijfers, geen echt bezoek.</p>
+    <div class="periode" id="periode" role="group" aria-label="Periode"><button type="button" data-d="1">Vandaag</button><button type="button" data-d="7">7 dagen</button><button type="button" data-d="30">30 dagen</button><button type="button" data-d="364">12 mnd</button></div>
+    <div id="inhoud">
+      <div class="tegels" id="tegels"></div>
+      <div class="beeld" id="beeld" tabindex="0"></div>
+      <div class="lijsten" id="lijsten"></div>
+      <details><summary>Cijfers als tabel</summary><table><thead><tr><th scope="col">Periode</th><th scope="col">Bezoekers</th><th scope="col">Geopend</th><th scope="col">Vergeleken</th></tr></thead><tbody id="tabel"></tbody></table></details>
+      <label class="zelf">Mijn eigen bezoek op dit apparaat overslaan<input type="checkbox" id="zelf"></label>
+      <p class="noot">Achter "was" staat de even lange periode ervoor. Een bezoeker telt één keer per dag. Wie op drie dagen komt, telt dus drie keer. Bots worden zo veel mogelijk overgeslagen.</p>
+    </div>
+    <p class="fout" id="melding" role="status" hidden></p>
+  </div>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id), nl = n => n.toLocaleString('nl-NL');
+const el = (naam, o = {}, ...kind) => { const e = document.createElement(naam); for (const k in o) k in e ? e[k] = o[k] : e.setAttribute(k, o[k]); e.append(...kind); return e; };
+const MAAT = { bezoekers: ['Bezoekers', 'ub'], weergaven: ['Geopend', 'uw'], vergelijkingen: ['Vergelijkingen', 'uv'] };
+const EEN = { bezoekers: ['bezoeker', 'bezoekers'], weergaven: ['keer geopend', 'keer geopend'], vergelijkingen: ['vergelijking', 'vergelijkingen'] };
+let dagen = 30, maat = 'bezoekers', data = null, beurt = 0;
+
+function inloggen(tekst) { $('pagina').hidden = true; $('login').hidden = false; if (tekst) { $('login-tekst').textContent = tekst; $('login-tekst').className = 'fout'; } }
+async function laad() {
+  const mijn = ++beurt; $('inhoud').classList.add('laadt');
+  try {
+    const r = await fetch(`/api/cijfers?dagen=${dagen}`); if (mijn !== beurt) return;
+    if (r.status === 403) { document.querySelector('.knop').hidden = true; $('ander').hidden = false; return inloggen('Dit account heeft geen toegang tot de cijfers.'); }
+    if (r.status === 401) return inloggen(new URLSearchParams(location.search).get('fout') ? 'Inloggen is niet gelukt. Probeer het opnieuw.' : '');
+    if (!r.ok) throw 0;
+    data = await r.json(); if (mijn !== beurt) return;
+    if (location.search) history.replaceState(null, '', location.pathname);
+    $('login').hidden = true; $('pagina').hidden = false; $('proef').hidden = !data.proef; $('melding').hidden = true; teken();
+  } catch { if (mijn !== beurt) return; $('pagina').hidden = false; $('melding').textContent = 'De cijfers konden niet worden opgehaald. Ververs de pagina.'; $('melding').hidden = false; }
+  finally { if (mijn === beurt) $('inhoud').classList.remove('laadt'); }
+}
+const datum = (d, o = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00`).toLocaleDateString('nl-NL', o);
+// Vandaag per uur, 12 maanden per week, anders per dag.
+function punten() {
+  const t = data.totaal, leeg = () => ({ bezoekers: 0, weergaven: 0, vergelijkingen: 0 });
+  if (data.dagen === 1) return Array.from({ length: data.uur + 1 }, (_, u) => { const k = String(u).padStart(2, '0'), p = { kort: `${u}:00`, lang: `${u}:00 tot ${u + 1}:00` }; for (const m in MAAT) p[m] = t[`${MAAT[m][1]}#${k}`] ?? 0; return p; });
+  if (data.dagen < 364) return data.reeks.map(r => ({ ...r, kort: datum(r.dag), lang: datum(r.dag, { weekday: 'long', day: 'numeric', month: 'long' }) }));
+  const uit = []; for (let e = data.reeks.length; e >= 7; e -= 7) { const w = data.reeks.slice(e - 7, e), p = leeg(); for (const r of w) for (const m in MAAT) p[m] += r[m]; uit.unshift({ ...p, kort: datum(w[0].dag), lang: `${datum(w[0].dag)} t/m ${datum(w[6].dag)}` }); }
+  return uit;
+}
+function verschil(nu, toen, punt) {
+  if (!toen) return 'nog geen eerdere cijfers';
+  const d = punt ? Math.round(nu) - Math.round(toen) : Math.round((nu - toen) / toen * 100);
+  return `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)}${punt ? ' punt' : '%'}, was ${punt ? `${Math.round(toen)}%` : nl(toen)}`;
+}
+function teken() {
+  const t = data.totaal, v = data.vorige, deel = x => x.bezoekers ? (x.vergelijkers ?? 0) / x.bezoekers * 100 : 0;
+  document.querySelectorAll('#periode button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === dagen));
+  $('tegels').replaceChildren(...Object.entries(MAAT).map(([m, [naam]]) => { const b = el('button', { type: 'button', className: 'tegel', onclick: () => { maat = m; teken(); document.querySelector(`[data-m=${m}]`).focus(); } }, el('span', { textContent: naam }), el('b', { textContent: nl(t[m] ?? 0) }), el('small', { textContent: verschil(t[m] ?? 0, v[m]) })); b.dataset.m = m; b.setAttribute('aria-pressed', m === maat); return b; }),
+    el('div', { className: 'tegel' }, el('span', { textContent: 'Bezoekers die vergelijken' }), el('b', { textContent: `${Math.round(deel(t))}%` }), el('small', { textContent: verschil(deel(t), deel(v), true) })));
+  const p = punten(); grafiek(p);
+  $('tabel').replaceChildren(...[...p].reverse().map(x => el('tr', {}, el('th', { scope: 'row', textContent: x.lang }), ...Object.keys(MAAT).map(m => el('td', { textContent: nl(x[m]) })))));
+  const groep = (g, namen = {}) => Object.entries(t).filter(([k]) => k.startsWith(`${g}#`)).map(([k, n]) => [namen[k.slice(g.length + 1)] ?? k.slice(g.length + 1), n]);
+  const P = { 1: '1 persoon' }; for (const i of [2, 3, 4, 5]) P[i] = `${i} personen`;
+  $('lijsten').replaceChildren(lijst('Wat het advies was', groep('win', { trein: 'Trein', auto: 'Auto', penr: 'P+R' })), lijst('Waar bezoekers vandaan komen', groep('bron')), lijst('Apparaat', groep('app')), lijst('Reis', groep('reis')), lijst('Aantal personen', groep('pers', P), false),
+    lijst('Verder', [['Op "Reken hiermee" getikt', t.advies ?? 0], ['Vergelijking mislukt', t.fouten ?? 0]], false, false));
+}
+function lijst(titel, rijen, sorteer = true, deel = true) {
+  if (sorteer) rijen.sort((a, b) => b[1] - a[1]); const som = rijen.reduce((s, r) => s + r[1], 0), top = Math.max(1, ...rijen.map(r => r[1]));
+  if (rijen.length > 8) rijen = [...rijen.slice(0, 7), ['Overig', rijen.slice(7).reduce((s, r) => s + r[1], 0)]];
+  return el('section', {}, el('h2', { textContent: titel }), ...(rijen.length ? rijen.map(([n, w]) => { const i = el('i'); i.style.width = `${w / top * 100}%`; return el('div', { className: 'staaf' }, el('span', { textContent: n }), el('b', { textContent: deel && som ? `${Math.round(w / som * 100)}%` : nl(w), title: nl(w) }), ...(deel ? [i] : [])); }) : [el('p', { className: 'leeg', textContent: 'Nog geen cijfers in deze periode.' })]));
+}
+function grafiek(p) {
+  const vak = $('beeld'), B = vak.clientWidth, H = 240, l = 34, o = 24, b = 10, s = (n, a, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
+  const hoog = Math.max(4, ...p.map(x => x[maat])), ruw = hoog / 4, m10 = 10 ** Math.floor(Math.log10(ruw)), stap = Math.max(1, [1, 2, 5, 10].find(f => f * m10 >= ruw) * m10), max = Math.ceil(hoog / stap) * stap;
+  const x = i => p.length === 1 ? (l + B) / 2 : l + 6 + i * (B - l - 12) / (p.length - 1), y = w => b + (H - o - b) * (1 - w / max), svg = s('svg', { viewBox: `0 0 ${B} ${H}`, 'aria-hidden': 'true' });
+  for (let w = 0; w <= max + 1e-9; w += stap) svg.append(s('line', { x1: l, x2: B, y1: y(w), y2: y(w), stroke: 'var(--lijn)' }), s('text', { x: l - 8, y: y(w) + 4, 'text-anchor': 'end' }, nl(w)));
+  const lijn = p.map((q, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(q[maat]).toFixed(1)}`).join('');
+  svg.append(s('path', { d: `${lijn}L${x(p.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`, fill: 'var(--reeks)', opacity: .1 }), s('path', { d: lijn, fill: 'none', stroke: 'var(--reeks)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  const n = Math.min(p.length, Math.max(2, Math.floor(B / 110))); for (const i of new Set(Array.from({ length: n }, (_, k) => n < 2 ? 0 : Math.round(k * (p.length - 1) / (n - 1))))) svg.append(s('text', { x: x(i), y: H - 4, 'text-anchor': p.length > 1 && i === p.length - 1 ? 'end' : i ? 'middle' : 'start' }, p[i].kort));
+  const kruis = s('line', { y1: b, y2: y(0), stroke: 'var(--zacht)' }), punt = s('circle', { r: 5, fill: 'var(--reeks)', stroke: 'var(--grond)', 'stroke-width': 2 }), tip = el('div', { className: 'tip', hidden: true });
+  svg.append(kruis, punt); let nu = p.length - 1;
+  const wijs = (i, toon = true) => { nu = Math.max(0, Math.min(p.length - 1, i)); const w = p[nu][maat]; for (const [e, a] of [[kruis, { x1: x(nu), x2: x(nu), opacity: +toon }], [punt, { cx: x(nu), cy: y(w) }]]) for (const k in a) e.setAttribute(k, a[k]); tip.hidden = !toon; tip.replaceChildren(el('b', { textContent: `${nl(w)} ${EEN[maat][w === 1 ? 0 : 1]}` }), p[nu].lang); const half = tip.offsetWidth / 2; tip.style.left = `${Math.max(half, Math.min(B - half, x(nu)))}px`; };
+  vak.replaceChildren(svg, tip); wijs(nu, false);
+  vak.setAttribute('role', 'img'); vak.setAttribute('aria-label', `${MAAT[maat][0]}, van ${p[0].lang} tot en met ${p.at(-1).lang}. Alle waarden staan in de tabel onderaan.`);
+  vak.onpointermove = vak.onpointerdown = e => wijs(Math.round((e.clientX - vak.getBoundingClientRect().left - l - 6) / (B - l - 12) * (p.length - 1)));
+  vak.onpointerleave = vak.onblur = () => wijs(p.length - 1, false); vak.onfocus = () => vak.matches(':focus-visible') && wijs(nu);
+  vak.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); wijs(nu + d); } };
+}
+$('periode').onclick = e => { const b = e.target.closest('button'); if (b) { dagen = +b.dataset.d; laad(); } };
+$('uit').onclick = $('ander').onclick = async () => { const r = await fetch('/api/uit', { method: 'POST' }).then(r => r.json()).catch(() => null); if (r?.naar) location.href = r.naar; else location.reload(); };
+$('zelf').checked = !!localStorage.getItem('toa-niet-tellen');
+$('zelf').onchange = e => e.target.checked ? localStorage.setItem('toa-niet-tellen', '1') : localStorage.removeItem('toa-niet-tellen');
+let breed = innerWidth; addEventListener('resize', () => { if (data && innerWidth !== breed) { breed = innerWidth; grafiek(punten()); } });
+laad();
+</script>
+</body>
+</html>

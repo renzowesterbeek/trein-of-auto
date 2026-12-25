@@ -1,0 +1,113 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Trein of auto - bezoekcijfers en accounts (na aws-mail.yaml)
+Parameters:
+  Site: { Type: String, Default: "https://treinofauto.renzowesterbeek.nl" }
+  Afzenderdomein: { Type: String, Default: treinofauto.renzowesterbeek.nl }
+  Inlognaam: { Type: String, Default: trein-of-auto, Description: Begin van het adres van de inlogpagina }
+Resources:
+  Tabel:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: pk, AttributeType: S }, { AttributeName: sk, AttributeType: S }]
+      KeySchema: [{ AttributeName: pk, KeyType: HASH }, { AttributeName: sk, KeyType: RANGE }]
+      TimeToLiveSpecification: { AttributeName: weg, Enabled: true }
+
+  # Accounts. Zelf aanmelden staat uit tot de app dat nodig heeft.
+  Accounts:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: trein-of-auto
+      UserPoolTier: ESSENTIALS
+      DeletionProtection: ACTIVE
+      UsernameAttributes: [email]
+      UsernameConfiguration: { CaseSensitive: false }
+      AutoVerifiedAttributes: [email]
+      UserAttributeUpdateSettings: { AttributesRequireVerificationBeforeUpdate: [email] }
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      AccountRecoverySetting: { RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }] }
+      EmailConfiguration: { EmailSendingAccount: DEVELOPER, From: !Sub "Trein of auto <inloggen@${Afzenderdomein}>", SourceArn: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${Afzenderdomein}" }
+      Policies:
+        PasswordPolicy: { MinimumLength: 14, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: false, TemporaryPasswordValidityDays: 1 }
+        SignInPolicy: { AllowedFirstAuthFactors: [PASSWORD, EMAIL_OTP, WEB_AUTHN] }
+      WebAuthnUserVerification: required
+  Beheer:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { GroupName: beheer, UserPoolId: !Ref Accounts, Description: Mag de bezoekcijfers zien }
+  Inlogadres:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties: { Domain: !Ref Inlognaam, UserPoolId: !Ref Accounts, ManagedLoginVersion: 2 }
+  App:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: trein-of-auto-web
+      UserPoolId: !Ref Accounts
+      GenerateSecret: true
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub "${Site}/api/terug"]
+      LogoutURLs: [!Sub "${Site}/beheer.html"]
+      ExplicitAuthFlows: [ALLOW_USER_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      IdTokenValidity: 5
+      AccessTokenValidity: 5
+      RefreshTokenValidity: 60
+      TokenValidityUnits: { IdToken: minutes, AccessToken: minutes, RefreshToken: minutes }
+  Uiterlijk:
+    Type: AWS::Cognito::ManagedLoginBranding
+    Properties: { UserPoolId: !Ref Accounts, ClientId: !Ref App, UseCognitoProvidedValues: true }
+
+  Rol:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: "sts:AssumeRole" }] }
+      Policies:
+        - PolicyName: alleen-wat-nodig-is
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], Resource: !GetAtt Tabel.Arn }
+              - { Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/trein-of-auto/geheim" }
+              - { Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt Logboek.Arn }
+  Logboek:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/trein-of-auto-teller, RetentionInDays: 14 }
+  Teller:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: trein-of-auto-teller
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 10
+      Role: !GetAtt Rol.Arn
+      Code: { ZipFile: "exports.handler = async () => ({ statusCode: 503 });" }
+      Environment:
+        Variables:
+          SITE: !Ref Site
+          TABEL: !Ref Tabel
+          GEHEIMEN: /trein-of-auto/geheim
+          CLIENT_ID: !Ref App
+          ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${Accounts}"
+          INLOG: !Sub "https://${Inlognaam}.auth.${AWS::Region}.amazoncognito.com"
+  Adres:
+    Type: AWS::Lambda::Url
+    Properties: { TargetFunctionArn: !Ref Teller, AuthType: NONE }
+  AdresOpen:
+    Type: AWS::Lambda::Permission
+    Properties: { FunctionName: !Ref Teller, Action: "lambda:InvokeFunctionUrl", Principal: "*", FunctionUrlAuthType: NONE }
+  AdresOpenFunctie:
+    Type: AWS::Lambda::Permission
+    Properties: { FunctionName: !Ref Teller, Action: "lambda:InvokeFunction", Principal: "*", InvokedViaFunctionUrl: true }
+Outputs:
+  Adres: { Value: !GetAtt Adres.FunctionUrl }
+  Accounts: { Value: !Ref Accounts }
+  App: { Value: !Ref App }

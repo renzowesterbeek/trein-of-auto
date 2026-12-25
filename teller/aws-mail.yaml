@@ -1,0 +1,18 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Trein of auto - afzenderdomein voor inlogcodes
+Parameters:
+  Afzenderdomein: { Type: String, Default: treinofauto.renzowesterbeek.nl }
+  Zone: { Type: "AWS::Route53::HostedZone::Id" }
+Resources:
+  # Afzender voor de inlogcodes
+  Afzender:
+    Type: AWS::SES::EmailIdentity
+    Properties: { EmailIdentity: !Ref Afzenderdomein }
+  Dkim:
+    Type: AWS::Route53::RecordSetGroup
+    Properties:
+      HostedZoneId: !Ref Zone
+      RecordSets:
+        - { Name: !GetAtt Afzender.DkimDNSTokenName1, Type: CNAME, TTL: "1800", ResourceRecords: [!GetAtt Afzender.DkimDNSTokenValue1] }
+        - { Name: !GetAtt Afzender.DkimDNSTokenName2, Type: CNAME, TTL: "1800", ResourceRecords: [!GetAtt Afzender.DkimDNSTokenValue2] }
+        - { Name: !GetAtt Afzender.DkimDNSTokenName3, Type: CNAME, TTL: "1800", ResourceRecords: [!GetAtt Afzender.DkimDNSTokenValue3] }

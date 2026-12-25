@@ -20,6 +20,7 @@ Open daarna http://localhost:4330. Tests (Node 20 of nieuwer): `npm test`.
 - `rekenen.js`: treinprijs, kortingen, autokosten, CO₂ en advies
 - `parkeren.js`: straattarieven en garages
 - `penr.js`: P+R-terreinen en hun voorwaarden
+- `beheer.html` en `teller/`: bezoekcijfers en accounts, op AWS (Lambda, DynamoDB en Cognito). Niet nodig om de app te gebruiken. Proef met voorbeeldcijfers: `node teller/lokaal.mjs`
 - `plekken.js`: lijst met garages en P+R's, gemaakt door `plekken-maken.py`
 
 ## Goed om te weten
@@ -27,6 +28,7 @@ Open daarna http://localhost:4330. Tests (Node 20 of nieuwer): `npm test`.
 - De treinprijs is een schatting op basis van de NS-tarieftabel. Actuele files zitten er niet in.
 - Garage- en P+R-prijzen zijn een momentopname; de peildatum staat in de app.
 - Instellingen en recente ritten blijven in je eigen browser. Een zoekopdracht gaat naar de diensten hieronder.
+- De teller gebruikt geen cookies voor bezoekers en legt geen adressen of ritten vast.
 
 ## Bronnen
 
