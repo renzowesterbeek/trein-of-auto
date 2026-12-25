@@ -356,7 +356,7 @@ dialog[open]::backdrop{opacity:1}
     <table><thead><tr><td></td><th scope="col">Trein</th><th scope="col">Auto</th></tr></thead><tbody><tr><th scope="row">1 persoon</th><td><b>€ 31</b></td><td>€ 54</td></tr><tr><th scope="row">2 personen</th><td>€ 62</td><td><b>€ 54</b></td></tr></tbody></table>
     <p class="noot">Berekend in december 2026 voor een rit in januari 2027, met een gemiddelde benzineauto en parkeren in een garage.</p>
     <details class="vraag"><summary>Welke autokosten tellen mee?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Benzine, slijtage, onderhoud en afschrijving per kilometer, plus parkeren. De app gaat ervan uit dat je al een auto hebt. Verzekering, wegenbelasting en een parkeervergunning betaal je ook als hij stilstaat, dus die blijven buiten de vergelijking. Verbruik en kosten pas je aan bij de instellingen, met een gratis account. Hoe de benzineprijs verloopt, zie je bij <a href="brandstofprijzen/">brandstofprijzen</a>.</p></details>
-    <details class="vraag"><summary>Hoe nauwkeurig is de treinprijs?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Het is een schatting met de tarieftabel van NS voor de 2e klas en de spoorafstand van jouw reis. Op negen gecontroleerde trajecten zat die er hooguit 7% naast. Er zijn uitschieters: Enschede–Zwolle valt ongeveer een kwart te laag uit. Kijk voor de precieze prijs bij NS of je vervoerder. Kies je NS-abonnement, dan rekent de app dalkorting en samenreiskorting mee.</p></details>
+    <details class="vraag"><summary>Hoe nauwkeurig is de treinprijs?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Het is een schatting met de tarieftabel van NS voor de 2e klas en de spoorafstand van jouw reis. Op negen gecontroleerde trajecten zat die er hooguit 7% naast. Er zijn uitschieters: Enschede–Zwolle valt ongeveer een kwart te laag uit. Kijk voor de precieze prijs bij NS of je vervoerder. Kies je NS-abonnement, dan rekent de app dalkorting en samenreiskorting mee; de vaste maandkosten van het abonnement niet. Op feestdagen geldt de hele dag het daltarief, net als bij NS.</p></details>
     <details class="vraag"><summary>Wanneer is een P+R slim?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Als het parkeren op je bestemming duur is. De app toont een P+R zodra de hele reis minstens € 1 goedkoper is dan met de auto tot de deur.</p></details>
     <details class="vraag"><summary>OV of OV-fiets vanaf het station?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Bij een retour rekent de app beide door en zegt welke het beste past. Een minuut reistijd telt daarbij voor 15 cent per persoon.</p></details>
     <details class="vraag"><summary>Zitten files erin?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Actuele files zitten er niet in. In de spits rekent de app standaard 20% extra autotijd. Dat percentage kun je aanpassen.</p></details>
@@ -376,7 +376,7 @@ dialog[open]::backdrop{opacity:1}
 </dialog>
 
 <script type="module">
-import { STANDAARD, ABONNEMENTEN, ABO_PRIJS, rondDelen, fietsVoor, fietsNa, kanOvFiets, kiesNaStation, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, feestdag, isTrein, isStads, parkeerUren, parkeerKosten, pompprijs } from './rekenen.js';
+import { STANDAARD, ABONNEMENTEN, rondDelen, fietsVoor, fietsNa, kanOvFiets, kiesNaStation, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, feestdag, isTrein, isStads, parkeerUren, parkeerKosten, pompprijs } from './rekenen.js';
 import { haalZones, kiesZone, parkeerTarief, dagcode, garagesBij, garageTarief, kiesPlek, loopMin } from './parkeren.js';
 import { ingelogd, naarInloggen, tekenKop } from './kop.js';
 import { kiesPenr, penrKosten, fietsReis, penrScore, penrLoont, kiesMetPenr } from './penr.js';
@@ -912,11 +912,9 @@ function teken(el, open) {
   const viaPenr = L.penr && penrTotaal(L.penr, L.heen, L.terug, abos, L.na), pr = viaPenr && penrLoont(viaPenr, a) ? viaPenr : null, opties = { trein: t, auto: a, ...(pr && { penr: pr }) };
   const ad = kiesMetPenr(opties), trein = ad.keuze === 'trein', viaPr = ad.keuze === 'penr'; L.winnaar = ad.keuze;
   const metTrein = t.treinKm > 0, de = metTrein ? 'de trein' : 'het ov';
-  const abo = abos.reduce((s, x) => s + (ABO_PRIJS[x] ?? 0), 0);
   const stadNaam = reizen => { const stads = reizen.flatMap(r => r.legs).filter(l => isStads(l.mode)), soorten = [...new Set(stads.map(l => MODUS(l).toLowerCase()))]; // alleen wat je echt gebruikt
     return [soorten.length ? (soorten.slice(0, -1).join(', ') + (soorten.length > 1 ? ' en ' : '') + soorten.at(-1)).replace(/^./, c => c.toUpperCase()) : 'Ander ov', stads[0] ? MODUS_ICOON(stads[0]) : 'bus']; };
   const [stad, stadIcoon] = stadNaam(L.reizen);
-  const feest = [...new Set([L.heen, L.retour && L.terug].filter(Boolean).map(feestdag).filter(Boolean))];
   const kaartjes = (t, delen) => abos.map((x, i) => [abos.length === 1 ? 'Treinkaartje' : i ? `Persoon ${i + 1}` : 'Jij', t['kaartje' + i], true, uitlegKaartje(delen, i)]), kaart = kaartjes(t, delen);
   const penrBord = () => {
     const { o, a: r, park } = pr, reis = [L.penr.heen, L.penr.terug], [s, si] = stadNaam(reis);
@@ -934,7 +932,7 @@ function teken(el, open) {
   ${pr ? `<h3 class="via">Met ${de}</h3>` : ''}${stationAdvies(L, abos, trein)}${reisDetails(L.reizen, open)}
   ${pr ? `<h3 class="via">Via ${esc(L.penr.p.naam)}</h3>${reisDetails(penrStukken(L.penr, L), open)}` : ''}
   ${pr?.park.kaart ? `<p class="noot">Het lage P+R-tarief krijg je alleen als je met een ov-chipkaart of ov-kaartje reist${L.penr.p.tarief.s === 'adam' || L.penr.p.tarief.s === 'utr' ? ' en in het centrum incheckt voor de terugreis' : ''}. Met je bankpas inchecken geeft geen korting.</p>` : ''}
-  <p class="noot">De treinprijs is een schatting: de officiële NS-tabel, toegepast op ongeveer ${Math.round(t.treinKm)} km spoor. Actuele files zitten er niet in.${feest.length ? ` ${feest.join(' en ')}: NS rekent de hele dag daltarief.` : ''} Verzekering, wegenbelasting en parkeervergunning tellen niet mee: die betaal je ook als de auto stilstaat.${abo ? ` De vaste abonnementskosten (${eur(abo)} per maand${abos.filter(x => ABO_PRIJS[x]).length > 1 ? ' samen' : ''}) zitten niet in de treinprijs.` : ''}${delen.some(d => d.onbekend) ? ' De veerpont in deze reis is niet meegerekend.' : ''}</p>`;
+  ${delen.some(d => d.onbekend) ? '<p class="noot">De veerpont in deze reis is niet meegerekend.</p>' : ''}`;
 }
 
 // ---------- instellingen ----------
