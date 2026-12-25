@@ -48,6 +48,7 @@ h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0}
 .lijst{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:var(--grond);border:1px solid var(--lijn);border-radius:18px;box-shadow:0 18px 40px rgba(12,27,58,.22)}
 .lijst li{padding:10px 12px;border-radius:12px;cursor:pointer;font-weight:600}
 .lijst li[aria-selected=true],.lijst li:hover{background:var(--vlak)}
+.rij label small{display:block;color:var(--zacht);font-size:12.5px;font-weight:400}
 .lijst small{color:var(--zacht);display:block;font-weight:400;font-size:14px}
 .recent{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:10px 16px 0;scrollbar-width:none}
 .recent::-webkit-scrollbar{display:none}
@@ -153,6 +154,11 @@ details{hyphens:auto;-webkit-hyphens:auto}
 
 details{border-bottom:1px solid var(--lijn);interpolate-size:allow-keywords}
 .borden+details,.borden+.noot+details{margin-top:8px}
+.borden+.stuk,.noot+.stuk{margin-top:8px}
+.stuk{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 12px;margin-bottom:8px;padding:14px 16px;border-radius:18px;background:var(--vlak);font-size:15px}
+.stuk .ic{width:28px;height:28px}
+.stuk p{margin:0;color:var(--zacht);text-wrap:pretty}.stuk b{color:var(--inkt)}
+.stuk button{grid-column:2;justify-self:start;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--inkt);color:var(--op-inkt);font-size:14px;font-weight:700}
 details::details-content{height:0;overflow:clip;transition:height .35s var(--uit),content-visibility .35s allow-discrete}
 details[open]::details-content{height:auto}
 summary{position:relative;padding:14px 0;cursor:pointer;list-style:none;border-radius:8px}
@@ -215,6 +221,7 @@ main{overflow-x:clip} /* de borden schuiven van opzij in */
 .melding.fout{animation:schud .32s}
 .nieuw .oordeel{animation:binnen .45s var(--uit)}
 .nieuw .waarom{animation:binnen .45s .06s var(--uit) backwards}
+.nieuw .stuk{animation:binnen .45s .1s var(--uit) backwards}
 .nieuw .bord.trein{animation:links .55s .1s var(--uit) backwards}
 .nieuw .bord.auto{animation:rechts .55s .1s var(--uit) backwards}
 .nieuw .bord.penr{animation:binnen .5s .25s var(--uit) backwards}
@@ -288,11 +295,11 @@ dialog[open]::backdrop{opacity:1}
       <div class="strook">
         <span id="voor-l">Naar het station</span><span id="na-l">Vanaf het station</span>
         <div class="keus" role="radiogroup" aria-labelledby="voor-l">
-          <label><input type="radio" name="voor" value="WALK" aria-label="Lopen of ov"><svg class="ic"><use href="#ic-lopen"/></svg>Lopen/ov</label>
+          <label><input type="radio" name="voor" value="WALK" aria-label="OV of lopen"><svg class="ic"><use href="#ic-bus"/></svg>OV</label>
           <label><input type="radio" name="voor" value="BIKE"><svg class="ic"><use href="#ic-fiets"/></svg>Fiets</label></div>
         <span class="halte" aria-hidden="true"><svg class="ic"><use href="#ic-trein"/></svg></span>
         <div class="keus drie" role="radiogroup" aria-labelledby="na-l">
-          <label><input type="radio" name="na" value="WALK" aria-label="Lopen of ov"><svg class="ic"><use href="#ic-lopen"/></svg>Lopen/ov</label>
+          <label><input type="radio" name="na" value="WALK" aria-label="OV of lopen"><svg class="ic"><use href="#ic-bus"/></svg>OV</label>
           <label><input type="radio" name="na" value="BIKE"><svg class="ic"><use href="#ic-fiets"/></svg>Fiets</label>
           <label><input type="radio" name="na" value="OV"><svg class="ic"><use href="#ic-ovfiets"/></svg>OV-fiets</label></div>
       </div>
@@ -313,7 +320,7 @@ dialog[open]::backdrop{opacity:1}
 
   <section id="uitslag" aria-live="polite" hidden></section>
 
-  <footer>Reisadvies van <a href="https://transitous.org/sources/">Transitous</a>, autoroute van <a href="https://project-osrm.org/">OSRM</a>, adressen van <a href="https://www.pdok.nl/">PDOK</a>, parkeerplekken en straattarieven van de <a href="https://opendata.rdw.nl/">RDW</a>, garage- en P+R-prijzen van gemeenten en exploitanten (<span id="peil"></span>). Kaartgegevens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.<br><a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> en <a href="https://github.com/renzowesterbeek/trein-of-auto/issues">contact</a> via GitHub.</footer>
+  <footer>Reisadvies van <a href="https://transitous.org/sources/">Transitous</a>, autoroute van <a href="https://project-osrm.org/">OSRM</a>, adressen van <a href="https://www.pdok.nl/">PDOK</a>, parkeerplekken en straattarieven van de <a href="https://opendata.rdw.nl/">RDW</a>, garage- en P+R-prijzen van gemeenten en exploitanten (<span id="peil"></span>), benzineprijs van het <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS</a>. Kaartgegevens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.<br><a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> en <a href="https://github.com/renzowesterbeek/trein-of-auto/issues">contact</a> via GitHub.</footer>
 </main>
 
 <dialog id="inst" aria-labelledby="inst-t">
@@ -326,10 +333,10 @@ dialog[open]::backdrop{opacity:1}
 </dialog>
 
 <script type="module">
-import { STANDAARD, ABONNEMENTEN, ABO_PRIJS, rondDelen, fietsVoor, fietsNa, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, kiesBeste, feestdag, isTrein, isStads, parkeerUren, parkeerKosten } from './rekenen.js';
+import { STANDAARD, ABONNEMENTEN, ABO_PRIJS, rondDelen, fietsVoor, fietsNa, kanOvFiets, kiesNaStation, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, kiesBeste, feestdag, isTrein, isStads, parkeerUren, parkeerKosten, pompprijs } from './rekenen.js';
 import { haalZones, kiesZone, parkeerTarief, dagcode, garagesBij, garageTarief, kiesPlek, loopMin } from './parkeren.js';
 import { kiesPenr, penrKosten, fietsReis, penrScore, penrLoont, kiesMetPenr } from './penr.js';
-import { GARAGES, PENR, PEILDATUM } from './plekken.js';
+import { GARAGES, PENR, OVFIETS, PEILDATUM } from './plekken.js';
 
 const $ = id => document.getElementById(id);
 const lees = (k, d) => { try { return JSON.parse(localStorage.getItem('toa-' + k)) ?? d; } catch { return d; } };
@@ -345,6 +352,11 @@ const icoon = n => `<svg class="ic" aria-hidden="true"><use href="#ic-${n}"/></s
 const lokaal = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 let inst = { ...STANDAARD, ...lees('inst', {}) };
+// Benzineprijs: gemiddelde van het CBS, tenzij iemand zelf een prijs invult. Oudere instellingen kennen de vlag nog niet.
+let cbs = lees('cbs', null);
+inst.benzineZelf ??= inst.benzine !== STANDAARD.benzine;
+const benzineAuto = () => cbs?.prijs ?? STANDAARD.benzine;
+if (!inst.benzineZelf) inst.benzine = benzineAuto();
 let personen = 1;
 const plek = { van: null, naar: null };
 
@@ -612,13 +624,25 @@ async function inRij(doe) {
   try { return await doe().catch(async () => { await new Promise(r => setTimeout(r, 1200)); return doe(); }); }
   finally { const volgende = rij.wacht.shift(); if (volgende) volgende(); else rij.bezig--; }
 }
+// Een OV-fiets telt alleen mee op een station waar je er een kunt huren.
+const beste = (its, t, na) => besteReis(na === 'OV' ? its.filter(i => kanOvFiets(i, OVFIETS)) : its, t, na);
 // Heenreis: met de gekozen fietsen, en zonder, zodat de fiets alleen meedoet als hij helpt.
 async function heenreis(a, b, t, voor, na) {
   const fv = voor === 'BIKE', fn = na !== 'WALK';
   const soorten = [[fv, fn], ...(fv && fn ? [[true, false]] : []), ...(fv || fn ? [[false, false]] : [])];
   const r = await Promise.allSettled(soorten.map(([v, n]) => plan(a, b, t, v, n)));
   if (r.every(x => x.status === 'rejected')) throw new Error('ov');
-  return besteReis(r.flatMap(x => x.value ?? []), t, na);
+  return beste(r.flatMap(x => x.value ?? []), t, na);
+}
+// Dezelfde reis twee keer: vanaf het station met ov of lopend, en met de OV-fiets. Null als een van beide niet kan.
+async function vanafStation(van, naar, heen, terug, voor) {
+  const reis = async met => {
+    const r = await Promise.allSettled((voor === 'BIKE' ? [true, false] : [false]).map(v => plan(van, naar, heen, v, met)));
+    const h = besteReis(r.flatMap(x => x.value ?? []).filter(i => !!fietsNa(i) === met && i.legs.some(l => isTrein(l.mode)) && kanOvFiets(i, OVFIETS)), heen);
+    const t = h && await terugreis(naar, van, terug, h); return t ? [h, t] : null;
+  };
+  const [ov, ovfiets] = await Promise.all([reis(false), reis(true)]);
+  return ov && ovfiets ? { ov, ovfiets } : null;
 }
 // Terugreis: van en naar het station waar de fiets staat, met de fietsstukken er weer aan vast.
 async function terugreis(a, b, t, heen) {
@@ -663,7 +687,7 @@ async function penrReis(van, naar, heen, terug, na, abos, hoofdreis) {
   const proef = await Promise.allSettled(kandidaten.map(async p => {
     const wegen = await weg(van, p, van), a = autoRit(wegen[0].km, wegen[0].min, heen, inst), aankomst = new Date(+heen + a.minuten * 60000);
     await hoofdreis.catch(() => {});
-    const zoekt = async fiets => besteReis(await plan(p, naar, aankomst, false, fiets), aankomst, na);
+    const zoekt = async fiets => beste(await plan(p, naar, aankomst, false, fiets), aankomst, na);
     const ov = await (na === 'WALK' ? zoekt(false) : zoekt('beide').then(r => r ?? zoekt(false))).catch(() => null), fiets = na === 'BIKE' ? fietsReis(p, naar, aankomst, inst.fietsMax) : null;
     return [ov, fiets].filter(Boolean).map(it => ({ p, wegen, aankomst, heen: it, terug: it })).map(x => ({ x, t: penrTotaal(x, heen, terug, abos, na) })).filter(x => x.t);
   }));
@@ -702,17 +726,20 @@ $('form').onsubmit = async e => {
   try {
     const reis = heenreis(van, naar, heen, voor, na), heenEnTerug = reis.then(async h => [h, retour ? await terugreis(naar, van, terug, h) : null]);
     const zoekPenr = (retour ? penrReis(van, naar, heen, terug, na, abosVan(personen), heenEnTerug) : Promise.resolve(null)).catch(() => null);
+    // Een OV-fiets breng je terug bij het station, dus dit advies hoort bij een retour.
+    const zoekStation = (retour && na !== 'BIKE' ? heenEnTerug.then(() => vanafStation(van, naar, heen, terug, voor)) : Promise.resolve(null)).catch(() => null);
     const [ov, wg] = await Promise.allSettled([ heenEnTerug,
       retour ? weg(van, naar, van) : weg(van, naar), park.klaar ]);
     if (wg.status === 'rejected') throw new Error('De autoroute is nu niet op te halen. Probeer het over een minuut opnieuw.');
     if (ov.status === 'rejected') throw new Error('Het reisadvies voor de trein is nu niet op te halen. Probeer het over een minuut opnieuw.');
     // P+R kost meer aanvragen. Is die na 2,5 seconde niet klaar, dan komt het bord er later bij.
-    const traag = Symbol(), pr = await Promise.race([zoekPenr, new Promise(r => setTimeout(r, 2500, traag))]);
+    const traag = Symbol(), genoeg = new Promise(r => setTimeout(r, 2500, traag)), [pr, vs] = await Promise.all([zoekPenr, zoekStation].map(x => Promise.race([x, genoeg])));
     vulParkeren();
-    const deze = laatste = { van, naar, heen, terug, retour, personen, voor, na, ...leesParkeren(), penr: pr === traag ? null : pr, penrZoekt: pr === traag, reizen: retour ? ov.value : ov.value.slice(0, 1), wegen: wg.value };
+    const deze = laatste = { van, naar, heen, terug, retour, personen, voor, na, ...leesParkeren(), penr: pr === traag ? null : pr, penrZoekt: pr === traag, vanaf: vs === traag ? null : vs, reizen: retour ? ov.value : ov.value.slice(0, 1), wegen: wg.value };
     const rij = ritten().filter(x => x.naar.naam !== naar.naam || x.van.naam !== van.naam);
     bewaar('ritten', [{ van, naar, duur: park.eigenDuur ? $('park-duur').value : '', prijs: park.eigenPrijs ? $('park-prijs').value : '', plek: park.keuze }, ...rij].slice(0, 6)); tekenRecent();
     if (pr === traag) zoekPenr.then(x => { deze.penr = x; deze.penrZoekt = false; if (laatste === deze && !$('uitslag').hidden) toon(); });
+    if (vs === traag) zoekStation.then(x => { deze.vanaf = x; if (x && laatste === deze && !$('uitslag').hidden) toon(); });
     toon(true); $('uitslag').scrollIntoView({ behavior: rustig.matches ? 'auto' : 'smooth' });
   } catch (err) { meld(err.message, true); }
   finally { $('ga').disabled = false; $('ga').textContent = 'Vergelijk'; }
@@ -776,6 +803,24 @@ function toon(nieuw = false) {
   el.classList.toggle('nieuw', nieuw); teken(el, open);
   const na = waarden(); if (oud.length === na.length) el.querySelectorAll('.bord strong').forEach((x, i) => loop(x, oud[i], na[i], [eur, duur, kg][i % 3]));
 }
+// Hoeveel w scheelt met v, in geld en in tijd.
+function verschil(w, v) {
+  const dk = v.kosten - w.kosten, dm = Math.round(v.minuten) - Math.round(w.minuten);
+  return `${Math.abs(dk) < .5 ? 'Even duur' : `${eur(Math.abs(dk))} ${dk > 0 ? 'goedkoper' : 'duurder'}`}, ${Math.abs(dm) < 3 ? 'ongeveer even snel' : `${duur(Math.abs(dm))} ${dm > 0 ? 'sneller' : 'langer'}`}`;
+}
+// Advies voor het laatste stuk: ov, lopen of de OV-fiets.
+function stationAdvies(L, abos, trein) {
+  if (!L.vanaf) return '';
+  const { ov, ovfiets } = L.vanaf, som = r => tel(r.map(x => ovReis(x, abos))), a = som(ov), b = som(ovfiets);
+  b.kosten = cent(b.kosten + ovFietsKosten(L.heen, L.terug, L.personen));
+  const keuze = kiesNaStation(a, b, L.personen), nu = fietsNa(L.reizen[0]) ? 'ovfiets' : 'ov';
+  const n = ov[0].legs.findLastIndex(l => isTrein(l.mode)), rit = ov[0].legs.slice(n + 1).find(l => !['WALK', 'BIKE'].includes(l.mode)), naam = rit && MODUS(rit).toLowerCase();
+  const station = esc((keuze === 'ov' ? ov[0].legs[n].to : fietsNa(ovfiets[0]).from).name);
+  const kop = keuze === 'ovfiets' ? `Neem vanaf ${station} de OV-fiets.` : naam ? `Neem vanaf ${station} de ${naam}.` : `Loop vanaf ${station}.`;
+  const uitleg = keuze === 'ovfiets' ? `${verschil(b, a)} dan ${naam ? 'met de ' + naam : 'lopen'}.` : `${verschil(a, b)} dan met de OV-fiets.`;
+  return `<aside class="stuk">${icoon(keuze === 'ovfiets' ? 'ovfiets' : rit ? MODUS_ICOON(rit) : 'lopen')}<p>${trein ? '' : 'Toch met de trein? '}<b>${kop}</b> ${uitleg}</p>${keuze === nu ? '' : `<button type="button" data-na="${keuze === 'ovfiets' ? 'OV' : 'WALK'}">Reken hiermee</button>`}</aside>`;
+}
+$('uitslag').addEventListener('click', e => { const k = e.target.closest('[data-na]'); if (k) document.querySelector(`[name=na][value=${k.dataset.na}]`).click(); });
 function teken(el, open) {
   const L = laatste; el.hidden = false;
   const a = tel(L.wegen.map((w, i) => autoRit(w.km, w.min, i ? L.terug : L.heen, inst)));
@@ -790,15 +835,13 @@ function teken(el, open) {
   }
   const abos = abosVan(L.personen), delen = L.reizen.map(r => ovReis(r, abos)), t = tel(delen), heenNa = fietsNa(L.reizen[0]);
   t.ovfiets = L.na === 'OV' && heenNa ? ovFietsKosten(L.heen, L.retour ? L.terug : L.heen, L.personen) : 0; t.kosten = cent(t.kosten + t.ovfiets);
-  const ongebruikt = [L.voor === 'BIKE' && !fietsVoor(L.reizen[0]) && 'naar het station', L.na !== 'WALK' && !heenNa && 'vanaf het station'].filter(Boolean);
+  const ongebruikt = [L.voor === 'BIKE' && !fietsVoor(L.reizen[0]) && 'naar het station', L.na !== 'WALK' && !heenNa && !L.vanaf && 'vanaf het station'].filter(Boolean);
   const viaPenr = L.penr && penrTotaal(L.penr, L.heen, L.terug, abos, L.na), pr = viaPenr && penrLoont(viaPenr, a) ? viaPenr : null, opties = { trein: t, auto: a, ...(pr && { penr: pr }) };
   const ad = kiesMetPenr(opties), trein = ad.keuze === 'trein', viaPr = ad.keuze === 'penr';
   const metTrein = t.treinKm > 0, de = metTrein ? 'de trein' : 'het ov';
   // De winnaar wordt vergeleken met de beste van de andere keuzes.
   const tweede = kiesBeste(Object.entries(opties).filter(([k]) => k !== ad.keuze)).keuze, dan = pr ? ` dan ${{ trein: `met ${de}`, auto: 'met de auto', penr: 'via de P+R' }[tweede]}` : '';
-  const w = opties[ad.keuze], v = opties[tweede], dk = v.kosten - w.kosten, dm = Math.round(v.minuten) - Math.round(w.minuten);
-  const geld = Math.abs(dk) < .5 ? 'Even duur' : `${eur(Math.abs(dk))} ${dk > 0 ? 'goedkoper' : 'duurder'}`;
-  const tijd = Math.abs(dm) < 3 ? 'ongeveer even snel' : `${duur(Math.abs(dm))} ${dm > 0 ? 'sneller' : 'langer'}`;
+  const w = opties[ad.keuze], v = opties[tweede];
   const co = Math.abs(v.co2 - w.co2), schoner = v.co2 > w.co2, abo = abos.reduce((s, x) => s + (ABO_PRIJS[x] ?? 0), 0);
   const stadNaam = reizen => { const stads = reizen.flatMap(r => r.legs).filter(l => isStads(l.mode)), soorten = [...new Set(stads.map(l => MODUS(l).toLowerCase()))]; // alleen wat je echt gebruikt
     return [soorten.length ? (soorten.slice(0, -1).join(', ') + (soorten.length > 1 ? ' en ' : '') + soorten.at(-1)).replace(/^./, c => c.toUpperCase()) : 'Ander ov', stads[0] ? MODUS_ICOON(stads[0]) : 'bus']; };
@@ -813,19 +856,32 @@ function teken(el, open) {
       [['Auto', r.co2], ['Trein', o.co2Trein], [s, o.co2Stads]], viaPr);
   };
   el.innerHTML = `<h2 class="oordeel">Pak ${trein ? de : viaPr ? 'de P+R' : 'de auto'}.</h2>
-  <p class="waarom">${geld}, ${tijd} en ${kg(co)} CO₂ ${schoner ? 'minder' : 'meer'}${dan}.${ad.door === 'kosten' ? '' : ` Het prijsverschil is klein, dus de ${ad.door} gaf de doorslag.`}</p>
-  <div class="borden" aria-live="off">${bord('trein', metTrein ? 'Trein' : 'Ov',
+  <p class="waarom">${verschil(w, v)} en ${kg(co)} CO₂ ${schoner ? 'minder' : 'meer'}${dan}.${ad.door === 'kosten' ? '' : ` Het prijsverschil is klein, dus de ${ad.door} gaf de doorslag.`}</p>
+  ${trein ? stationAdvies(L, abos, true) : ''}<div class="borden" aria-live="off">${bord('trein', metTrein ? 'Trein' : 'Ov',
     [...(metTrein ? kaart : []), ['Toeslag Intercity direct', t.toeslag], [stad, t.stads], ['OV-fiets', t.ovfiets]],
     [['Trein', t.minTrein, false, '', 'trein'], [stad, t.minStads, false, '', stadIcoon], ['Fietsen', t.minFiets, false, '', t.ovfiets && !fietsVoor(L.reizen[0]) ? 'ovfiets' : 'fiets'], ['Lopen', t.minLoop, false, '', 'lopen'], ['Wachten', t.minWacht, false, '', 'klok']],
     [['Trein', t.co2Trein], [stad, t.co2Stads]], trein)}${autoBord(ad.keuze === 'auto')}${pr ? penrBord() : ''}</div>${L.penrZoekt ? '<p class="noot" role="status">Kijkt nog of een P+R goedkoper is.</p>' : ''}
   ${ongebruikt.length ? `<p class="noot">De fiets ${ongebruikt.join(' en ')} levert bij deze rit geen betere reis op en is niet gebruikt.</p>` : ''}
-  ${pr ? `<h3 class="via">Met ${de}</h3>` : ''}${reisDetails(L.reizen, open)}
+  ${pr ? `<h3 class="via">Met ${de}</h3>` : ''}${trein ? '' : stationAdvies(L, abos, false)}${reisDetails(L.reizen, open)}
   ${pr ? `<h3 class="via">Via ${esc(L.penr.p.naam)}</h3>${reisDetails(penrStukken(L.penr, L), open)}` : ''}
   ${pr?.park.kaart ? `<p class="noot">Het lage P+R-tarief krijg je alleen als je met een ov-chipkaart of ov-kaartje reist${L.penr.p.tarief.s === 'adam' || L.penr.p.tarief.s === 'utr' ? ' en in het centrum incheckt voor de terugreis' : ''}. Met je bankpas inchecken geeft geen korting.</p>` : ''}
   <p class="noot">De treinprijs is een schatting: de officiële NS-tabel, toegepast op ongeveer ${Math.round(t.treinKm)} km spoor. Actuele files zitten er niet in.${feest.length ? ` ${feest.join(' en ')}: NS rekent de hele dag daltarief.` : ''} Verzekering, wegenbelasting en parkeervergunning tellen niet mee: die betaal je ook als de auto stilstaat.${abo ? ` De vaste abonnementskosten (${eur(abo)} per maand${abos.filter(x => ABO_PRIJS[x]).length > 1 ? ' samen' : ''}) zitten niet in de treinprijs.` : ''}${delen.some(d => d.onbekend) ? ' De veerpont in deze reis is niet meegerekend.' : ''}</p>`;
 }
 
 // ---------- instellingen ----------
+async function haalPompprijs() {
+  const nu = new Date(), vandaag = nu.toLocaleDateString('sv-SE');
+  if (cbs?.op === vandaag) return; // één keer per dag; het CBS werkt wekelijks bij
+  const van = new Date(nu - 45 * 864e5).toLocaleDateString('sv-SE').replaceAll('-', '');
+  try {
+    const r = await fetch(`https://opendata.cbs.nl/ODataApi/odata/80416ned/TypedDataSet?$format=json&$select=Perioden,BenzineEuro95_1&$filter=${encodeURIComponent(`Perioden ge '${van}'`)}`, { signal: AbortSignal.timeout(10000) });
+    const p = r.ok && pompprijs((await r.json()).value);
+    if (!p) return;
+    cbs = { ...p, op: vandaag }; bewaar('cbs', cbs);
+    if (!inst.benzineZelf) { if ($('inst').open && $('i-benzine').dataset.auto) $('i-benzine').value = $('i-benzine').defaultValue = komma(p.prijs); wijzig({ benzine: p.prijs }); }
+  } catch {} // dan geldt de laatst bekende prijs
+}
+const komma = x => String(x).replace('.', ',');
 const VELDEN = [
   ['verbruik', 'Verbruik, km per liter'], ['benzine', 'Benzine, € per liter'],
   ['kmJaar', 'Kilometers per jaar'], ['slijtage', 'Banden en slijtage, € per km'],
@@ -835,14 +891,18 @@ const VELDEN = [
   ['parkeerMin', 'Parkeren en lopen, min per rit'], ['spitsExtra', 'Extra autotijd in de spits, %'],
 ];
 function tekenInst(s) {
-  $('inst-velden').innerHTML = VELDEN.map(([k, n]) => `<div class="rij"><label for="i-${k}">${n}</label><input id="i-${k}" inputmode="decimal" value="${esc(String(s[k]).replace('.', ','))}"></div>`).join('');
+  $('inst-velden').innerHTML = VELDEN.map(([k, n]) => `<div class="rij"><label for="i-${k}">${n}${k === 'benzine' && cbs ? `<small>Leeg = CBS-gemiddelde ${new Date(cbs.dag + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}</small>` : ''}</label><input id="i-${k}" inputmode="decimal" value="${esc(komma(s[k]))}"></div>`).join('');
+  if (!s.benzineZelf) $('i-benzine').dataset.auto = 1;
 }
 $('open-inst').onclick = () => { tekenInst(inst); $('inst').showModal(); };
-$('herstel').onclick = () => tekenInst(STANDAARD);
+$('herstel').onclick = () => tekenInst({ ...STANDAARD, benzine: benzineAuto() });
 $('inst-form').onsubmit = () => {
   const n = { ...inst };
   for (const [k] of VELDEN) n[k] = getal($('i-' + k).value);
   for (const k of ['verbruik', 'kmJaar']) if (!n[k]) n[k] = STANDAARD[k]; // delen door nul voorkomen
+  const b = $('i-benzine');
+  n.benzineZelf = n.benzine > 0 && !(b.dataset.auto && b.value === b.defaultValue);
+  if (!n.benzineZelf) n.benzine = benzineAuto();
   wijzig(n);
 };
 // Het abonnement staat in het hoofdscherm en werkt direct door in de uitslag.
@@ -863,6 +923,7 @@ $('abos').onchange = e => {
   $('abos').querySelector(`[data-p="${p}"]`).focus(); // lijst is opnieuw getekend
 };
 zetPersonen(1);
+haalPompprijs();
 
 locatie(false);
 </script>

@@ -33,7 +33,7 @@ export const ABONNEMENTEN = {
 // Algemene startwaarden; ieders eigen cijfers staan in de browser.
 export const STANDAARD = {
   verbruik: 17.5,        // km per liter
-  benzine: 2.08,         // euro per liter
+  benzine: 2.08,         // euro per liter; alleen als de prijs van het CBS niet te laden is
   slijtage: 0.03,        // euro per km, banden en slijtage
   onderhoud: 900,        // euro per jaar
   onderhoudKm: 50,       // % van het onderhoud dat meeloopt met de kilometers
@@ -47,6 +47,12 @@ export const STANDAARD = {
   na: 'WALK',            // vanaf het station: WALK, BIKE of OV (OV-fiets)
   fietsMax: 20,          // minuten fietsen per stuk
 };
+
+// Nieuwste gemiddelde pompprijs Euro95 uit CBS-tabel 80416ned: { prijs, dag } of null.
+export function pompprijs(rijen) {
+  const goed = (rijen ?? []).filter(r => /^\d{8}$/.test(r.Perioden) && r.BenzineEuro95_1 > 1 && r.BenzineEuro95_1 < 4).sort((a, b) => a.Perioden.localeCompare(b.Perioden)).at(-1);
+  return goed ? { prijs: goed.BenzineEuro95_1, dag: goed.Perioden.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') } : null;
+}
 
 // Euro per maand, 2e klas, tarief 2026. Zit niet in de ritprijs; de app meldt het apart.
 export const ABO_PRIJS = { dalvoordeel: 6.35, weekendvrij: 39.5, weekendvrijdal: 43.5, dalvrij: 127.95, altijdvrij: 399.95 };
@@ -202,6 +208,10 @@ export function fietsBijTrein(it) {
 }
 export const fietsVoor = it => it.legs[0]?.mode === 'BIKE' ? it.legs[0] : null;
 export const fietsNa = it => it.legs.length > 1 && it.legs.at(-1).mode === 'BIKE' ? it.legs.at(-1) : null;
+// Kun je op het station waar de fietsrit begint een OV-fiets huren? `punten` is de lijst [lat, lon] met uitgiftepunten.
+export const kanOvFiets = (it, punten) => { const f = fietsNa(it); return !f || punten.some(p => afstandKm(p, [f.from.lat, f.from.lon]) < .6); };
+// Vanaf het station: ov (of lopen) of de OV-fiets. Een minuut reistijd telt per persoon voor 15 cent.
+export const kiesNaStation = (ov, ovfiets, personen = 1) => ovfiets.kosten - ov.kosten < (ov.minuten - ovfiets.minuten) * .15 * personen ? 'ovfiets' : 'ov';
 
 // Kies de reis met de beste mix van aankomst en gemak; elke overstap telt als 5 minuten.
 // Een eigen fiets krijgt 5 minuten voorrang, een OV-fiets moet minstens 5 minuten opleveren (`na` = 'OV').

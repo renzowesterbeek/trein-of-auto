@@ -28,7 +28,7 @@ export function penrKosten(t, aankomst, vertrek, { trein, ov, personen, naar }) 
   }
   if (t.s === 'rdam') {
     if (ov && uren <= t.vrij) return { kosten: 0, uitleg: 'gratis met ov', kaart: true };
-    return { kosten: Math.floor(uren / 24) * 23 + Math.min(23, Math.ceil((uren % 24) * 60 / 13 - 1e-9) * .5), uitleg: 'gewoon tarief' };
+    return { kosten: Math.floor(uren / 24) * 30 + Math.min(30, Math.ceil((uren % 24) * 60 / 10 - 1e-9) * .5), uitleg: 'gewoon tarief' };
   }
   return null;
 }

@@ -8,7 +8,7 @@ overgenomen van gemeenten en exploitanten. Verversen: bedragen nalopen, PEILDATU
 """
 import collections, concurrent.futures as cf, datetime, json, math, re, urllib.parse, urllib.request
 
-PEILDATUM = '2026-12-23'
+PEILDATUM = '2026-12-25'
 VERS_VANAF = '2024'
 
 # id: (stap in minuten, bedrag, dagmaximum, extra). 'tot': de exploitant noemt een bandbreedte, dit is de bovenkant.
@@ -34,11 +34,11 @@ GARAGES = {
     # parkerendelft.com, per 1 januari 2027
     '503_MARK': Q(15, .86, 20.6), '503_ZUID': Q(15, .91, 21.85), '503_PHOE': Q(15, .91, 36.4),
 }
-STAD = Q(14, 1, 41, nacht=[22, 6, 29, 1])  # Stadsgarages Centrum, tarievenbesluit Rotterdam 2026 (CVDR755611)
+STAD = Q(14, 1, 42, nacht=[22, 6, 28, 1])  # Stadsgarages Centrum, tarievenbesluit Rotterdam 2027 (gmb-2026-590771)
 GARAGES_EXTRA = [  # staan niet (met locatie) in de RDW-data
     ('Museumpark', 51.91372, 4.47036, STAD), ('Schouwburgplein 1', 51.92046, 4.47382, STAD), ('Schouwburgplein 2', 51.92204, 4.47049, STAD),
     ('Erasmusbrug', 51.91139, 4.48225, STAD), ('WTC Beursplein', 51.92106, 4.48177, Q(15, 1.5, 40)),
-    ('Nieuwe Binnenweg', 51.91102, 4.45297, Q(18, .5, 16)),
+    ('Nieuwe Binnenweg', 51.91102, 4.45297, Q(18, .5, 17)),
     ('Kruisstraat', 52.09379, 5.1293, Q(1, 4.85 / 60, 48.48)), ('Kop van Lombok', 52.09252, 5.10396, Q(1, 3.71 / 60, 37.08)),
     ('Croeselaan', 52.08854, 5.10586, Q(1, 5.26 / 60, 52.63)),
     ('Prinsenhof', 52.01448, 4.35015, Q(15, .86, 20.6)), ('IJ-oever Centrum', 52.37725, 4.91841, Q(30, 2.75, 45)),
@@ -68,7 +68,7 @@ PENR_EXTRA = [
     ('P+R Enschede', 52.22065, 6.87463, {'s': 'ns', 'uur': 2.05, 'dag': 9.5, 'reis': 4.5}), ('P+R Valkenburg', 50.87011, 5.83005, {'s': 'ns', 'uur': 1.39, 'dag': 7, 'reis': 2}),
     ('P+R Venlo', 51.36496, 6.1724, {'s': 'ns', 'uur': 2.55, 'dag': 12, 'reis': 4.5}),
 ]
-PENR = {  # gemeentelijke regelingen: amsterdam.nl, p1.nl en het tarievenbesluit Rotterdam 2026
+PENR = {  # gemeentelijke regelingen: amsterdam.nl, p1.nl en het tarievenbesluit Rotterdam 2027
     **{k: {'s': 'adam', 'max': 96} for k in ('363_PRBO', '363_PROL', '363_PRSL', '363_PRZE', '363_PRZ2', '363_PRAR')}, '363_PRRAI': {'s': 'adam', 'max': 24},
     'WESTRAVEN': {'s': 'utr', 'p': 3, 'uur': 3, 'dag': 15.02}, 'PAPENDORP': {'s': 'utr', 'p': 3, 'uur': 3, 'dag': 15.02}, 'DE UITHOF': {'s': 'utr', 'p': 3, 'uur': 2.5, 'dag': 15},
     '599_KRAL': {'s': 'rdam', 'vrij': 24}, '599_PRSL': {'s': 'rdam', 'vrij': 24}, '599_PRAL': {'s': 'rdam', 'vrij': 72}, '599_MPLEIN': {'s': 'rdam', 'vrij': 72},
@@ -80,6 +80,11 @@ def rdw(id, **q):
     q = {'$limit': 50000, **{'$' + k: v for k, v in q.items()}}
     r = urllib.request.Request(f'https://opendata.rdw.nl/resource/{id}.json?' + urllib.parse.urlencode(q), headers={'User-Agent': 'trein-of-auto'})
     return json.load(urllib.request.urlopen(r, timeout=60))
+
+def ovfietsen():  # uitgiftepunten van OV-fiets, via OVapi
+    r = urllib.request.Request('https://gbfs.openov.nl/ovfiets/station_information.json', headers={'User-Agent': 'trein-of-auto'})
+    s = json.load(urllib.request.urlopen(r, timeout=60))['data']['stations']
+    return sorted({(round(float(x['lat']), 4), round(float(x['lon']), 4)) for x in s if 50.7 < float(x['lat']) < 53.6})
 
 def main():
     nu = datetime.date.today().strftime('%Y%m%d'); key = lambda r: (r['areamanagerid'], r['areaid'])
@@ -149,14 +154,17 @@ def main():
         goed.append(p)
 
     rij = lambda l: '[\n' + ',\n'.join(json.dumps(x, ensure_ascii=False, separators=(',', ':')) for x in l) + '\n]'
+    fietsen = ovfietsen()
     open('plekken.js', 'w').write(f"""// Gemaakt door plekken-maken.py; niet met de hand aanpassen. Locaties: RDW open data. Prijzen: gemeenten en exploitanten.
 export const PEILDATUM = '{PEILDATUM}';
 // Garage: naam, lat, lon, tarief of null. Tarief: [vanaf, tot en met, bedrag, stap in minuten], dagmaximum, bijzonderheden.
 export const GARAGES = {rij(sorted(uniek, key=lambda g: (g[1], g[2])))};
 // P+R: naam, lat, lon, regeling (zie penr.js).
 export const PENR = {rij(sorted(goed, key=lambda g: (g[1], g[2])))};
+// Uitgiftepunten van OV-fiets: lat, lon.
+export const OVFIETS = {json.dumps(fietsen, separators=(',', ':'))};
 """)
-    print('garages', len(uniek), 'met prijs', sum(bool(g[3]) for g in uniek), '| P+R', len(goed), collections.Counter(p[3]['s'] for p in goed))
+    print('OV-fiets', len(fietsen), '| garages', len(uniek), 'met prijs', sum(bool(g[3]) for g in uniek), '| P+R', len(goed), collections.Counter(p[3]['s'] for p in goed))
     print('niet gevonden:', sorted(set(GARAGES) - gebruikt), sorted((set(NS) | set(PENR)) - {a[1] for a in regels['PARKRIDE'] if a in punt}))
 
 if __name__ == '__main__': main()

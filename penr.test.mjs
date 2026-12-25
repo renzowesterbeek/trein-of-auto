@@ -24,7 +24,7 @@ test('NS en Rotterdam', () => {
   assert.equal(k(ns, '2027-01-12T11:00', '2027-01-12T18:00', { trein: true }).kosten, 5); assert.equal(k(ns, '2027-01-13T11:00', '2027-01-13T18:00', { trein: true }).kosten, 3);
   assert.equal(k(ns, '2027-01-13T11:00', '2027-01-13T12:00', { trein: true }).kosten, 2.2); assert.equal(k(ns, '2027-01-13T11:00', '2027-01-13T18:00').kosten, 9.75);
   assert.equal(k(ns, '2027-01-16T11:00', '2027-01-16T13:00').kosten, 2); assert.equal(k({ s: 'rdam', vrij: 24 }, '2027-01-12T11:00', '2027-01-12T18:00').kosten, 0);
-  assert.equal(k({ s: 'rdam', vrij: 24 }, '2027-01-12T11:00', '2027-01-12T12:00', { ov: false }).kosten, 2.5); assert.equal(k({ s: 'gratis' }, '2027-01-12T11:00', '2027-01-19T12:00').kosten, 0);
+  assert.equal(k({ s: 'rdam', vrij: 24 }, '2027-01-12T11:00', '2027-01-12T12:00', { ov: false }).kosten, 3); assert.equal(k({ s: 'rdam', vrij: 24 }, '2027-01-12T08:00', '2027-01-12T23:00', { ov: false }).kosten, 30); assert.equal(k({ s: 'gratis' }, '2027-01-12T11:00', '2027-01-19T12:00').kosten, 0);
 });
 test('voorselectie: hooguit drie, dichter bij het doel dan het vertrek, geen omweg', () => {
   const r = kiesPenr(rdam, dam, t('2027-01-12T10:00'), t('2027-01-12T18:00'), ['geen'], STANDAARD, PENR);

@@ -125,3 +125,19 @@ test('parkeren: duur keer prijs per uur', async () => {
   assert.equal(parkeerKosten(3, 7.55), 22.65);
   assert.equal(parkeerKosten(0, 5), 0);
 });
+
+test('pompprijs: nieuwste geldige dag van het CBS', () => {
+  const d = (Perioden, BenzineEuro95_1) => ({ Perioden, BenzineEuro95_1 });
+  assert.deepEqual(r.pompprijs([d('20261221', 2.088), d('20261220', 2.084), d('20261222', null), d('20261223', 0), d('2026MM12', 2.1)]), { prijs: 2.088, dag: '2026-12-21' });
+  assert.equal(r.pompprijs([]), null); assert.equal(r.pompprijs(undefined), null);
+});
+
+test('OV-fiets alleen bij een uitgiftepunt', () => {
+  const it = { legs: [{ mode: 'REGIONAL_RAIL' }, { mode: 'BIKE', from: { lat: 52.0894, lon: 5.1101 } }] };
+  assert.ok(r.kanOvFiets(it, [[52.0899, 5.1090]])); assert.ok(!r.kanOvFiets(it, [[52.10, 5.12]])); assert.ok(r.kanOvFiets({ legs: [{ mode: 'WALK' }] }, []));
+});
+test('vanaf het station: 15 cent per minuut', () => {
+  const x = (kosten, minuten) => ({ kosten, minuten });
+  assert.equal(r.kiesNaStation(x(0, 100), x(4.95, 60)), 'ovfiets'); assert.equal(r.kiesNaStation(x(0, 100), x(4.95, 80)), 'ov'); assert.equal(r.kiesNaStation(x(5.6, 90), x(4.95, 90)), 'ovfiets');
+  assert.equal(r.kiesNaStation(x(3.2, 119), x(4.95, 100)), 'ovfiets'); assert.equal(r.kiesNaStation(x(6.4, 119), x(9.9, 100), 2), 'ovfiets'); // gelijk advies voor twee personen
+});

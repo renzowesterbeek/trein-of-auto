@@ -34,6 +34,8 @@ Open daarna http://localhost:4330. Tests (Node 20 of nieuwer): `npm test`.
 - Autoroutes: [OSRM](https://project-osrm.org/), via de openbare servers van FOSSGIS en het OSRM-project
 - Adressen: [PDOK](https://www.pdok.nl/)
 - Parkeerplekken en straattarieven: [RDW open data](https://opendata.rdw.nl/)
+- OV-fietslocaties: NS, via [OVapi](https://gbfs.openov.nl/ovfiets/gbfs.json)
+- Benzineprijs: [CBS, pompprijzen per dag](https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table) (CC BY 4.0), wekelijks bijgewerkt
 - Kaartgegevens: © [OpenStreetMap](https://www.openstreetmap.org/copyright)
 
 ## Contact
