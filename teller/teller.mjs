@@ -35,7 +35,7 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     if (h.origin !== site.origin || !ua || BOT.test(ua)) return uit(204);
     const tekst = e.isBase64Encoded ? Buffer.from(e.body ?? '', 'base64').toString() : e.body ?? ''; if (tekst.length > 500) return uit(204);
     let x; try { x = JSON.parse(tekst); } catch { return uit(204); }
-    const t = nu(), dag = dagVan(t), ip = (h['x-forwarded-for'] ?? e.requestContext?.http?.sourceIp ?? '').split(',')[0].trim();
+    const t = nu(), dag = dagVan(t), ip = h['cloudfront-viewer-address']?.replace(/:\d+$/, '') ?? e.requestContext?.http?.sourceIp ?? ''; // x-forwarded-for kan een bezoeker zelf invullen
     // Een bezoeker is een code die alleen vandaag geldt. Het zout verdwijnt na twee dagen; daarna is de code nergens meer toe te herleiden.
     const wie = createHash('sha256').update(`${await opslag.zout(dag)}|${ip}|${ua}`).digest('base64url').slice(0, 22);
     if (await opslag.aantal(dag, wie) > 200) return uit(204);

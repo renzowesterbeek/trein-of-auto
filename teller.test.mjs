@@ -6,7 +6,7 @@ import { maak, geheugen, bronVan } from './teller/teller.mjs';
 const env = { SITE: 'https://voorbeeld.test', GEHEIM: 'proef', INLOG: 'https://inlog.test', ISSUER: 'https://uitgever.test/pool', CLIENT_ID: 'app', CLIENT_SECRET: 'geheim', STIL: true };
 const UA = 'Mozilla/5.0 (iPhone) Mobile Safari', paar = () => generateKeyPairSync('rsa', { modulusLength: 2048 }), echt = paar(), vals = paar(), b = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 function opzet({ claim = {}, kop = {}, sleutel = echt.privateKey, ondertekend = true } = {}) {
-  const opslag = geheugen(), klok = { t: new Date('2026-12-25T10:00:00Z') }, vragen = []; let nonce;
+  const opslag = geheugen(), klok = { t: new Date('2026-12-25T10:00:00Z') }, vragen = []; let nonce, poort = 0;
   const haal = async (u, o) => {
     vragen.push([u, o]);
     if (u.endsWith('jwks.json')) return Response.json({ keys: [{ ...echt.publicKey.export({ format: 'jwk' }), kid: 'k1' }] });
@@ -15,7 +15,7 @@ function opzet({ claim = {}, kop = {}, sleutel = echt.privateKey, ondertekend = 
   };
   const h = maak({ opslag, env, haal, nu: () => klok.t });
   const roep = (method, rawPath, x = {}) => h({ rawPath, requestContext: { http: { method } }, headers: x.headers ?? {}, cookies: x.cookies, queryStringParameters: x.q, body: x.body });
-  const tel = (o, ip = '1.1.1.1', extra = {}) => roep('POST', '/api/tel', { headers: { origin: env.SITE, 'user-agent': UA, 'x-forwarded-for': ip, ...extra }, body: JSON.stringify(o) });
+  const tel = (o, ip = '1.1.1.1', extra = {}) => roep('POST', '/api/tel', { headers: { origin: env.SITE, 'user-agent': UA, 'cloudfront-viewer-address': `${ip}:${1000 + poort++}`, ...extra }, body: JSON.stringify(o) });
   const inloggen = async (wijzig = {}) => {
     const l = await roep('GET', '/api/login'), u = new URL(l.headers.location), koek = l.cookies[0].split(';')[0]; nonce = u.searchParams.get('nonce');
     return roep('GET', '/api/terug', { q: { code: 'C', state: u.searchParams.get('state'), ...wijzig }, cookies: [koek] });
@@ -40,6 +40,10 @@ test('bewaart geen adres, rit of onbekende velden en negeert bots en andere site
   const [{ n }] = await o.opslag.lees('2026-12-25', '2026-12-25');
   assert.equal(n.bezoekers, 1); assert.doesNotMatch(JSON.stringify(n), /Domplein|1\.1\.1\.1/); assert.equal(n.vergelijkingen, undefined);
   assert.equal((await o.roep('POST', '/api/tel', { headers: { origin: env.SITE, 'user-agent': UA }, body: 'x'.repeat(900) })).statusCode, 204);
+});
+test('een zelf ingevuld x-forwarded-for maakt geen extra bezoeker', async () => {
+  const o = opzet(); await o.tel({ s: 'open' }); await o.tel({ s: 'open' }, '1.1.1.1', { 'x-forwarded-for': '9.9.9.9' }); await o.tel({ s: 'open' }, '2001:db8::1'); await o.tel({ s: 'open' }, '2001:db8::1');
+  assert.equal((await o.opslag.lees('2026-12-25', '2026-12-25'))[0].n.bezoekers, 2);
 });
 test('stopt na 200 meldingen van één bezoeker', async () => {
   const o = opzet(); for (let i = 0; i < 230; i++) await o.tel({ s: 'open' });
