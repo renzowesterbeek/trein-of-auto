@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1626" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="kop.css">
 <link rel="canonical" href="https://treinofauto.renzowesterbeek.nl/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="nl_NL">
@@ -36,8 +37,6 @@ button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--bord);outline-offset:2px}
 .ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-h1{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0}
 h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0}
 .rond{width:44px;height:44px;margin-right:-10px;border:0;border-radius:50%;background:none;display:grid;place-items:center}
 
@@ -106,7 +105,15 @@ h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0}
 .tijd{position:relative;min-width:0;overflow:hidden;white-space:nowrap;background:var(--vlak);border-radius:14px;padding:10px 13px 9px;cursor:pointer;transition:opacity .2s,padding .32s var(--uit),visibility .32s}
 .tijden.enkel .tijd+.tijd{opacity:0;visibility:hidden;padding-left:0;padding-right:0}
 .tijd span{display:flex;justify-content:space-between;gap:8px;color:var(--zacht);font-size:14px}
-.tijd b{display:block;font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tijd.klok{padding:0;cursor:auto}
+.dag{position:relative;display:block;padding:10px 13px 3px;cursor:pointer}
+.uur{display:flex;align-items:center;padding:0 7px 3px;font-size:26px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.uur i{font-style:normal;margin-top:-3px}
+.uur select:first-child{padding-right:2px}.uur i+select{padding-left:2px}
+.uur select{height:44px;margin:-4px 0;padding:0 6px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:center;cursor:pointer;-webkit-appearance:none;appearance:none}
+.uur option{font-size:16px;font-weight:400;color:#0c1b3a;background:#fff}
+@media(hover:hover){.uur select:hover{background:var(--lijn)}}
+.tijden.enkel .klok+.klok .uur,.tijden.enkel .klok+.klok .dag{padding-left:0;padding-right:0}
 .tijd input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none}
 .tijd:has(:focus-visible){outline:3px solid var(--bord);outline-offset:-3px}
 
@@ -216,8 +223,6 @@ dialog .ga{margin-top:18px}
 @media(min-width:920px){
   main{max-width:1168px;padding-top:20px;display:grid;grid-template-columns:minmax(380px,420px) minmax(0,1fr);column-gap:clamp(40px,6vw,80px);align-items:start}
   main>:is(header,footer),main:not(:has(#uitslag:empty))>.uitleg{grid-column:1/-1}
-  header{margin-bottom:16px}
-  h1{font-size:24px}
   .invoer{align-self:stretch}
   form{position:sticky;top:12px}
   main>#uitslag{margin-top:0}
@@ -238,7 +243,7 @@ main{overflow-x:clip} /* de borden schuiven van opzij in */
 .stap output{display:inline-block}
 .stap output.op{animation:op .22s var(--uit)}.stap output.neer{animation:neer .22s var(--uit)}
 .rij.nieuw{animation:rij .32s var(--uit);overflow:clip}
-.tijd b.tik,.tijd.vak input.tik{animation:op .22s var(--uit)}
+.uur.tik,.tijd.vak input.tik{animation:op .22s var(--uit)}
 .melding.fout{animation:schud .32s}
 .nieuw .stuk{animation:binnen .45s .1s var(--uit) backwards}
 .nieuw .bord.trein{animation:links .55s .1s var(--uit) backwards}
@@ -290,7 +295,7 @@ dialog[open]::backdrop{opacity:1}
   <symbol id="ic-ja" viewBox="0 0 24 24"><path d="m5 12.5 4.8 4.800L19.5 7"/></symbol>
 </svg>
 <main>
-  <header><h1>Trein of auto</h1><button class="rond" id="open-inst" type="button" aria-label="Instellingen"><svg class="ic"><use href="#ic-instellen"/></svg></button></header>
+  <header class="kop"><h1 class="merk"><a href="./"><img src="icon.svg" alt="">Trein of auto</a></h1><nav aria-label="Pagina's"><a href="brandstofprijzen/">Brandstofprijzen</a></nav><button class="rond" id="open-inst" type="button" aria-label="Instellingen"><svg class="ic"><use href="#ic-instellen"/></svg></button></header>
 
   <div class="invoer"><form id="form" autocomplete="off">
     <div class="route">
@@ -308,8 +313,12 @@ dialog[open]::backdrop{opacity:1}
         <label><input type="radio" name="soort" value="enkel">Enkel</label>
         <label><input type="radio" name="soort" value="retour" checked>Retour</label></div>
       <div class="tijden" id="tijden">
-        <label class="tijd"><span>Heen<time id="heen-d"></time></span><b id="heen-u"></b><input id="heen" type="datetime-local" aria-label="Heen, datum en tijd" required></label>
-        <label class="tijd" id="terug-veld"><span>Terug<time id="terug-d"></time></span><b id="terug-u"></b><input id="terug" type="datetime-local" aria-label="Terug, datum en tijd"></label>
+        <div class="tijd klok" role="group" aria-label="Heen">
+          <label class="dag"><span>Heen<time id="heen-d"></time></span><input id="heen-dag" type="date" aria-label="Heen, datum"></label>
+          <div class="uur" id="heen-u"><select id="heen-uur" aria-label="Heen, uur"></select><i>:</i><select id="heen-min" aria-label="Heen, minuten"></select></div><input id="heen" type="hidden"></div>
+        <div class="tijd klok" id="terug-veld" role="group" aria-label="Terug">
+          <label class="dag"><span>Terug<time id="terug-d"></time></span><input id="terug-dag" type="date" aria-label="Terug, datum"></label>
+          <div class="uur" id="terug-u"><select id="terug-uur" aria-label="Terug, uur"></select><i>:</i><select id="terug-min" aria-label="Terug, minuten"></select></div><input id="terug" type="hidden"></div>
       </div>
       <div class="strook">
         <span id="voor-l">Naar het station</span><span id="na-l">Vanaf het station</span>
@@ -352,7 +361,7 @@ dialog[open]::backdrop{opacity:1}
     <details class="vraag"><summary>Wat gebeurt er met mijn gegevens?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Je instellingen en laatste ritten blijven in je eigen browser. Om je reis te berekenen gaan de plaatsen die je invult naar de diensten onderaan deze pagina. De app telt hoe vaak hij wordt geopend, via welke site je komt, op wat voor apparaat, met hoeveel personen je vergelijkt, of het een retour is, en of trein, auto of P+R het advies was. Je adressen en ritten worden daarbij niet vastgelegd. Van je IP-adres maakt de teller een code die na twee dagen is gewist; de hosting bewaart het IP-adres wel in haar eigen logboek. Als bezoeker krijg je geen cookies of advertenties.</p></details>
   </section>
 
-  <footer>Reisadvies van <a href="https://transitous.org/sources/">Transitous</a>, autoroute van <a href="https://project-osrm.org/">OSRM</a>, adressen van <a href="https://www.pdok.nl/">PDOK</a>, parkeerplekken en straattarieven van de <a href="https://opendata.rdw.nl/">RDW</a>, garage- en P+R-prijzen van gemeenten en exploitanten (<span id="peil"></span>), <a href="brandstofprijzen/">benzineprijs</a> van het <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS</a>. Kaartgegevens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.<br><a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> en <a href="https://github.com/renzowesterbeek/trein-of-auto/issues">contact</a> via GitHub.</footer>
+  <footer>Reisadvies van <a href="https://transitous.org/sources/">Transitous</a>, autoroute van <a href="https://project-osrm.org/">OSRM</a>, adressen van <a href="https://www.pdok.nl/">PDOK</a>, parkeerplekken en straattarieven van de <a href="https://opendata.rdw.nl/">RDW</a>, garage- en P+R-prijzen van gemeenten en exploitanten (<span id="peil"></span>), <a href="brandstofprijzen/">benzineprijs</a> van het <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS</a>. Kaartgegevens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.<br><a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> en <a href="https://github.com/renzowesterbeek/trein-of-auto/issues">contact</a> via GitHub. <a href="beheer/" rel="nofollow">Beheer</a></footer>
 </main>
 
 <dialog id="inst" aria-labelledby="inst-t">
@@ -497,17 +506,26 @@ $('wissel').onclick = () => {
 // ---------- formulier ----------
 const nu = new Date(); nu.setMinutes(Math.ceil(nu.getMinutes() / 5) * 5, 0, 0);
 $('heen').value = lokaal(nu); $('terug').value = lokaal(new Date(+nu + 5 * 3600e3));
-// De native datumkiezer ligt onzichtbaar over een leesbare tegel.
+// Uur en minuut zijn eigen lijsten: de tijdkiezer van een iPhone kent geen stappen van 5 minuten. De verborgen velden heen en terug bevatten datum en tijd samen.
+const twee = n => String(n).padStart(2, '0'), keuzes = (n, stap) => Array.from({ length: n }, (_, i) => `<option>${twee(i * stap)}</option>`).join('');
 function tekenTijden() {
   for (const id of ['heen', 'terug']) {
-    const d = new Date($(id).value), u = +d ? klok(d) : 'Kies tijd', oud = $(id + '-u').textContent;
-    $(id + '-u').textContent = u; $(id + '-d').textContent = +d ? d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '') : '';
-    if (oud && oud !== u) beweeg($(id + '-u'), 'tik');
+    let d = new Date($(id).value); if (!+d) continue;
+    if (d.getMinutes() % 5) { d = new Date(Math.round(d / 3e5) * 3e5); $(id).value = lokaal(d); }
+    const anders = $(id + '-uur').value !== twee(d.getHours()) || $(id + '-min').value !== twee(d.getMinutes());
+    $(id + '-dag').value = $(id).value.slice(0, 10); $(id + '-uur').value = twee(d.getHours()); $(id + '-min').value = twee(d.getMinutes());
+    $(id + '-d').textContent = d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
+    if (anders) beweeg($(id + '-u'), 'tik');
   }
 }
 for (const id of ['heen', 'terug']) {
-  $(id).addEventListener('input', tekenTijden); $(id).addEventListener('change', tekenTijden);
-  $(id).addEventListener('click', () => { if (matchMedia('(pointer:fine)').matches) try { $(id).showPicker(); } catch {} }); // op de telefoon opent hij vanzelf
+  $(id + '-uur').innerHTML = keuzes(24, 1); $(id + '-min').innerHTML = keuzes(12, 5);
+  for (const deel of ['dag', 'uur', 'min']) $(`${id}-${deel}`).addEventListener('change', () => {
+    if ($(id + '-dag').value) $(id).value = `${$(id + '-dag').value}T${$(id + '-uur').value}:${$(id + '-min').value}`;
+    $(id).dispatchEvent(new Event('change'));
+  });
+  $(id).addEventListener('change', tekenTijden);
+  $(id + '-dag').addEventListener('click', () => { if (matchMedia('(pointer:fine)').matches) try { $(id + '-dag').showPicker(); } catch {} }); // op de telefoon opent hij vanzelf
 }
 $('heen').onchange = () => { const h = new Date($('heen').value); if (+h && new Date($('terug').value) <= h) $('terug').value = lokaal(new Date(+h + 5 * 3600e3)); tekenTijden(); };
 $('heen').addEventListener('change', () => vulParkeren()); $('terug').addEventListener('change', () => vulParkeren());

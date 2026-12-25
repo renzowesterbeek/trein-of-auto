@@ -25,17 +25,16 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     const a = Buffer.from(h), b = Buffer.from(teken(p)); if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
     const o = JSON.parse(Buffer.from(p, 'base64url')); return o.soort === soort && o.tot > +nu() ? o : null;
   };
-  const koek = (naam, w, sec) => `__Host-${naam}=${w}; Path=/; Max-Age=${sec}; HttpOnly; Secure; SameSite=Lax`;
+  const koek = (naam, w, sec) => `__Host-${naam}=${w}; Path=/; Max-Age=${sec}; HttpOnly; Secure; SameSite=Strict`;
   const uit = (statusCode, body, extra = {}) => ({ statusCode, headers: { 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8', ...extra.headers }, ...(extra.cookies && { cookies: extra.cookies }), body: body == null ? '' : JSON.stringify(body) });
-  const naar = (url, cookies) => ({ statusCode: 302, headers: { location: url, 'cache-control': 'no-store' }, cookies, body: '' });
-  const terugUrl = new URL('/api/terug', site).href, beheer = q => new URL(`/beheer/${q ?? ''}`, site).href;
+  const ipVan = (e, h) => h['cloudfront-viewer-address']?.replace(/:\d+$/, '') ?? e.requestContext?.http?.sourceIp ?? ''; // x-forwarded-for kan een bezoeker zelf invullen
 
   async function tel(e, h) {
     const ua = h['user-agent'] ?? '';
     if (h.origin !== site.origin || !ua || BOT.test(ua)) return uit(204);
     const tekst = e.isBase64Encoded ? Buffer.from(e.body ?? '', 'base64').toString() : e.body ?? ''; if (tekst.length > 500) return uit(204);
     let x; try { x = JSON.parse(tekst); } catch { return uit(204); }
-    const t = nu(), dag = dagVan(t), ip = h['cloudfront-viewer-address']?.replace(/:\d+$/, '') ?? e.requestContext?.http?.sourceIp ?? ''; // x-forwarded-for kan een bezoeker zelf invullen
+    const t = nu(), dag = dagVan(t), ip = ipVan(e, h);
     // Een bezoeker is een code die alleen vandaag geldt. Het zout verdwijnt na twee dagen; daarna is de code nergens meer toe te herleiden.
     const wie = createHash('sha256').update(`${await opslag.zout(dag)}|${ip}|${ua}`).digest('base64url').slice(0, 22);
     if (await opslag.aantal(dag, wie) > 200) return uit(204);
@@ -51,32 +50,48 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     await opslag.tel(dag, n); return uit(204);
   }
 
-  // ---------- accounts: OpenID Connect met PKCE; de accountdienst bewaart wachtwoorden, codes en passkeys ----------
+  // ---------- accounts: inloggen met een code per mail; Amazon Cognito maakt, verstuurt en controleert de codes ----------
   let sleutels = new Map();
-  async function claims(token, nonce) {
+  async function claims(token) {
     const [k, p, h] = String(token ?? '').split('.'); if (!h) return null;
     const kop = JSON.parse(Buffer.from(k, 'base64url')); if (kop.alg !== 'RS256') return null;
     if (!sleutels.has(kop.kid)) { const r = await haal(`${env.ISSUER}/.well-known/jwks.json`); if (!r.ok) return null; sleutels = new Map((await r.json()).keys.map(x => [x.kid, x])); }
     const jwk = sleutels.get(kop.kid); if (!jwk || !verify('RSA-SHA256', Buffer.from(`${k}.${p}`), createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(h, 'base64url'))) return null;
     const c = JSON.parse(Buffer.from(p, 'base64url'));
-    return c.iss === env.ISSUER && c.aud === env.CLIENT_ID && c.token_use === 'id' && c.nonce === nonce && c.exp * 1000 > +nu() && String(c.email_verified) === 'true' && c.sub ? c : null;
+    return c.iss === env.ISSUER && c.aud === env.CLIENT_ID && c.token_use === 'id' && c.exp * 1000 > +nu() && String(c.email_verified) === 'true' && c.sub ? c : null;
   }
-  async function login() {
-    const v = b64(randomBytes(32)), state = b64(randomBytes(16)), nonce = b64(randomBytes(16)), u = new URL(`${env.INLOG}/oauth2/authorize`);
-    for (const [k, w] of Object.entries({ response_type: 'code', client_id: env.CLIENT_ID, redirect_uri: terugUrl, scope: 'openid email', state, nonce, code_challenge: createHash('sha256').update(v).digest('base64url'), code_challenge_method: 'S256' })) u.searchParams.set(k, w);
-    return naar(u.href, [koek('toa-login', verpak('login', { v, state, nonce }, 600), 600)]);
+  const cognito = async (actie, b) => {
+    const r = await haal(new URL(env.ISSUER).origin + '/', { method: 'POST', headers: { 'content-type': 'application/x-amz-json-1.1', 'x-amz-target': `AWSCognitoIdentityProviderService.${actie}` }, body: JSON.stringify({ ClientId: env.CLIENT_ID, ...b }) });
+    const d = await r.json().catch(() => ({})); return r.ok ? d : { fout: /^[A-Za-z]{3,60}$/.exec(String(d.__type).split('#').at(-1))?.[0] ?? 'onbekend' };
+  };
+  const hash = mail => createHmac('sha256', env.CLIENT_SECRET).update(mail + env.CLIENT_ID).digest('base64');
+  const log = (wat, waarom) => env.STIL || console.log(`${wat}: ${waarom}`);
+  const invoer = e => { const t = e.isBase64Encoded ? Buffer.from(e.body ?? '', 'base64').toString() : e.body ?? ''; if (t.length > 500) return {}; try { return JSON.parse(t) ?? {}; } catch { return {}; } };
+  // Rem per adres van de bezoeker en per mailadres; beide staan alleen als onleesbare code in de database en verdwijnen na twee dagen.
+  const teveel = async (soort, wie, max) => await opslag.aantal(dagVan(nu()), `${soort}#${teken(`${soort}|${wie}`).slice(0, 22)}`) > max;
+
+  // Stap 1: code aanvragen. Het antwoord is altijd hetzelfde, dus het verraadt niet of een account bestaat.
+  async function code(e, h) {
+    const mail = String(invoer(e).mail ?? '').trim().toLowerCase();
+    if (mail.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return uit(400, { fout: 'Vul een geldig mailadres in.' });
+    if (await teveel('code-ip', ipVan(e, h), 15) || await teveel('code-mail', mail, 40)) return uit(429, { fout: 'Te veel aanvragen. Probeer het later opnieuw.' });
+    const r = await cognito('InitiateAuth', { AuthFlow: 'USER_AUTH', AuthParameters: { USERNAME: mail, PREFERRED_CHALLENGE: 'EMAIL_OTP', SECRET_HASH: hash(mail) } });
+    if (r.ChallengeName !== 'EMAIL_OTP' || !r.Session) log('code niet verstuurd', r.fout ?? r.ChallengeName ?? 'geen sessie');
+    return uit(200, { ok: true }, { cookies: [koek('toa-code', verpak('code', { mail, sessie: r.Session ?? '' }, 180), 180)] });
   }
-  const fout = waarom => env.STIL || console.log(`login mislukt: ${waarom}`);
-  async function terug(q, c) {
-    const l = open('login', c['__Host-toa-login']), weg = koek('toa-login', '', 0);
-    if (!l || !q.code || q.state !== l.state) return fout(!l ? 'geen inlogkoekje' : q.error ? 'afgebroken' : 'state klopt niet'), naar(beheer('?fout=login'), [weg]);
-    const r = await haal(`${env.INLOG}/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: `Basic ${Buffer.from(`${env.CLIENT_ID}:${env.CLIENT_SECRET}`).toString('base64')}` }, body: new URLSearchParams({ grant_type: 'authorization_code', code: q.code, code_verifier: l.v, redirect_uri: terugUrl, client_id: env.CLIENT_ID }).toString() });
-    const wie = r.ok && await claims((await r.json()).id_token, l.nonce); if (!wie) return fout(r.ok ? 'inlogbewijs ongeldig' : `code geweigerd, ${/^[a-z_]{3,40}$/.exec((await r.json().catch(() => ({}))).error)?.[0] ?? r.status}`), naar(beheer('?fout=login'), [weg]);
-    // De rol komt uit de groep in de accountdienst; daar kan een gebruiker zelf niets aan wijzigen.
-    return naar(beheer(), [weg, koek('toa', verpak('sessie', { wie: wie.sub, beheer: [].concat(wie['cognito:groups'] ?? []).includes('beheer') }, SESSIE), SESSIE)]);
+  // Stap 2: code controleren. De rol komt uit de groep in de accountdienst; daar kan een gebruiker zelf niets aan wijzigen.
+  async function inloggen(e, h, c) {
+    const l = open('code', c['__Host-toa-code']), getal = String(invoer(e).code ?? '').replace(/\s/g, '');
+    if (!l) return uit(410, { fout: 'De code is verlopen. Vraag een nieuwe aan.' });
+    if (!/^\d{6,8}$/.test(getal)) return uit(400, { fout: 'Vul alle cijfers van de code in.' });
+    if (await teveel('poging-ip', ipVan(e, h), 30) || await teveel('poging-mail', l.mail, 60)) return uit(429, { fout: 'Te veel pogingen. Probeer het later opnieuw.' });
+    const r = l.sessie ? await cognito('RespondToAuthChallenge', { ChallengeName: 'EMAIL_OTP', Session: l.sessie, ChallengeResponses: { USERNAME: l.mail, EMAIL_OTP_CODE: getal, SECRET_HASH: hash(l.mail) } }) : { fout: 'geen sessie' };
+    const wie = await claims(r.AuthenticationResult?.IdToken);
+    if (!wie) { log('login mislukt', r.fout ?? 'inlogbewijs ongeldig'); return uit(401, { fout: 'Deze code klopt niet of is verlopen.' }); }
+    // Tokens worden niet bewaard; de eigen sessie is genoeg.
+    return uit(200, { ok: true }, { cookies: [koek('toa-code', '', 0), koek('toa', verpak('sessie', { wie: wie.sub, beheer: [].concat(wie['cognito:groups'] ?? []).includes('beheer') }, SESSIE), SESSIE)] });
   }
   const account = c => open('sessie', c['__Host-toa']);
-  const uitUrl = () => { const u = new URL(`${env.INLOG}/logout`); u.searchParams.set('client_id', env.CLIENT_ID); u.searchParams.set('logout_uri', beheer()); return u.href; };
 
   async function cijfers(q, c) {
     const s = account(c); if (!s) return uit(401, { fout: 'Log eerst in.' }); if (s.beheer !== true) return uit(403, { fout: 'Dit account heeft geen toegang.' });
@@ -95,10 +110,11 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     const weg = `${e.requestContext?.http?.method} ${(e.rawPath ?? '/').replace(/\/$/, '')}`;
     try {
       if (weg === 'POST /api/tel') return await tel(e, h);
-      if (weg === 'GET /api/login') return await login();
-      if (weg === 'GET /api/terug') return await terug(q, c);
+      if (['POST /api/code', 'POST /api/inlog', 'POST /api/uit'].includes(weg) && h.origin !== site.origin) return uit(403, { fout: 'Niet toegestaan.' });
+      if (weg === 'POST /api/code') return await code(e, h);
+      if (weg === 'POST /api/inlog') return await inloggen(e, h, c);
       if (weg === 'GET /api/cijfers') return await cijfers(q, c);
-      if (weg === 'POST /api/uit') return h.origin === site.origin ? uit(200, { naar: uitUrl() }, { cookies: [koek('toa', '', 0)] }) : uit(403, { fout: 'Niet toegestaan.' });
+      if (weg === 'POST /api/uit') return uit(200, { ok: true }, { cookies: [koek('toa', '', 0), koek('toa-code', '', 0)] });
       return uit(404, { fout: 'Bestaat niet.' });
     } catch (fout) { console.error(fout?.name ?? 'fout', weg); return uit(500, { fout: 'Er ging iets mis.' }); }
   };

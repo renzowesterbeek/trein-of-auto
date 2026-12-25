@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1626" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../kop.css">
 <link rel="canonical" href="https://treinofauto.renzowesterbeek.nl/brandstofprijzen/">
 <meta property="og:type" content="website"><meta property="og:locale" content="nl_NL"><meta property="og:site_name" content="Trein of auto">
 <meta property="og:title" content="Brandstofprijzen: benzine, diesel en LPG in een grafiek">
@@ -21,9 +22,7 @@ body{margin:0;background:var(--grond);color:var(--inkt);font:16px/1.45 -apple-sy
 main{max-width:1168px;margin:0 auto;padding:max(8px,env(safe-area-inset-top)) 16px 40px}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}a{color:inherit}
 :focus-visible{outline:3px solid var(--benzine);outline-offset:2px}
-.terug{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--zacht);font-weight:600;text-decoration:none}
-.terug svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-h1{font-size:clamp(34px,10vw,48px);line-height:1;font-weight:850;letter-spacing:-.045em;margin:8px 0 6px}
+h1{font-size:clamp(34px,10vw,48px);line-height:1;font-weight:850;letter-spacing:-.045em;margin:18px 0 6px}
 h2{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0}
 .peil{color:var(--zacht);margin:0 0 22px}
 .prijzen{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px;margin:0 0 22px}
@@ -44,7 +43,6 @@ h2{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0}
 table{width:100%;border-collapse:collapse;margin:10px 0 0;font-variant-numeric:tabular-nums}
 th,td{padding:10px 0 10px 10px;border-bottom:1px solid var(--lijn);text-align:right;font-weight:400;vertical-align:top}th:first-child{text-align:left;padding-left:0}
 thead th{color:var(--zacht);font-size:14px}td small{display:block;color:var(--zacht);font-size:13px}
-details{margin-top:28px;border-block:1px solid var(--lijn)}summary{padding:13px 0;font-weight:600;cursor:pointer}details table{margin:0 0 12px;font-size:14px}details :is(th,td){padding-block:7px}
 .knop{display:flex;align-items:center;justify-content:center;min-height:52px;max-width:428px;margin-top:16px;border-radius:14px;background:var(--inkt);color:var(--op-inkt);font-weight:700;text-decoration:none}
 .fout{color:var(--fout);font-weight:600}
 footer{margin-top:36px;color:var(--zacht);font-size:13px}
@@ -55,7 +53,7 @@ footer{margin-top:36px;color:var(--zacht);font-size:13px}
 </head>
 <body>
 <main>
-  <a class="terug" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Trein of auto</a>
+  <header class="kop"><div class="merk"><a href="../"><img src="../icon.svg" alt="">Trein of auto</a></div><nav aria-label="Pagina's"><a href="./" aria-current="page">Brandstofprijzen</a></nav></header>
   <h1>Brandstofprijzen</h1>
   <p class="peil" id="peil">Gemiddelde prijs per liter in Nederland</p>
   <dl class="prijzen" id="prijzen"></dl>
@@ -64,16 +62,15 @@ footer{margin-top:36px;color:var(--zacht);font-size:13px}
   <p class="fout" id="melding" role="status" hidden></p>
   <div class="onder"><div>
   <section class="meer" id="uiterst" hidden><h2>Laagste en hoogste prijs</h2><table><thead><tr><th scope="col" id="uiterst-kop"></th><th scope="col">Laagst</th><th scope="col">Hoogst</th></tr></thead><tbody id="uiterst-rijen"></tbody></table></section>
-  <details id="alles" hidden><summary>Prijzen als tabel</summary><table><thead><tr><th scope="col" id="per"></th><th scope="col">Benzine</th><th scope="col">Diesel</th><th scope="col">LPG</th></tr></thead><tbody id="tabel"></tbody></table></details>
   </div><div>
   <section class="meer"><h2>Wat kost jouw rit?</h2><p>De benzineprijs op deze pagina zit ook in de rekentool. Die telt parkeren en slijtage mee en legt de trein ernaast.</p><a class="knop" href="../">Vergelijk trein en auto</a></section>
   <section class="meer"><h2>Over deze prijzen</h2><p>Het zijn gemiddelden van alle tankstations samen, met btw en accijns. Langs de snelweg betaal je vaak meer, bij een onbemand station vaak minder. Het CBS publiceert op donderdag de dagprijzen tot en met maandag, dus de nieuwste prijs is een paar dagen oud.</p></section>
   </div></div>
-  <footer>Bron: <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS, pompprijzen motorbrandstoffen per dag</a> (CC BY 4.0). <a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> op GitHub.</footer>
+  <footer>Bron: <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS, pompprijzen motorbrandstoffen per dag</a> (CC BY 4.0). <a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> op GitHub. <a href="../beheer/" rel="nofollow">Beheer</a></footer>
 </main>
 <script type="module">
 import { SOORTEN, dagprijzen, eerder, opDag, groepeer, uitersten, as } from './prijzen.js';
-const $ = id => document.getElementById(id), S = Object.keys(SOORTEN), euro = (x, n = 3) => `€ ${x.toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n })}`;
+const $ = id => document.getElementById(id), S = Object.keys(SOORTEN), euro = x => `€ ${x.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; // hele centen
 const el = (naam, o = {}, ...kind) => { const e = document.createElement(naam); for (const k in o) k in e ? e[k] = o[k] : e.setAttribute(k, o[k]); e.append(...kind); return e; };
 const datum = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(`${d}T12:00`).toLocaleDateString('nl-NL', o);
 let maanden = 12, alles = [], volledig = false, beurt = 0;
@@ -98,19 +95,17 @@ const naam = p => per() === 'dag' ? datum(p.van, { weekday: 'short', day: 'numer
 function teken() {
   const nu = alles.at(-1), toen = opDag(alles, eerder(nu.dag, 1));
   $('peil').textContent = `Gemiddelde prijs per liter in Nederland op ${datum(nu.dag, { day: 'numeric', month: 'long', year: 'numeric' }).replaceAll(' ', '\u00a0')}`;
-  $('prijzen').replaceChildren(...S.map(s => { const c = toen?.[s] ? Math.round((nu[s] - toen[s]) * 100) : null, d = el('div', { className: 'prijs' }, el('dt', { textContent: SOORTEN[s][0] }), el('dd', { className: 'nu', textContent: euro(nu[s]) }), el('dd', { className: 'was', textContent: c == null ? '' : c ? `${Math.abs(c)} cent ${c > 0 ? 'hoger' : 'lager'} dan een maand geleden` : 'gelijk aan een maand geleden' })); d.style.borderColor = `var(--${s})`; return d; }));
+  $('prijzen').replaceChildren(...S.map(s => { const c = toen?.[s] ? Math.round(nu[s] * 100) - Math.round(toen[s] * 100) : null, d = el('div', { className: 'prijs' }, el('dt', { textContent: SOORTEN[s][0] }), el('dd', { className: 'nu', textContent: euro(nu[s]) }), el('dd', { className: 'was', textContent: c == null ? '' : c ? `${Math.abs(c)} cent ${c > 0 ? 'hoger' : 'lager'} dan een maand geleden` : 'gelijk aan een maand geleden' })); d.style.borderColor = `var(--${s})`; return d; }));
   const deel = maanden ? alles.filter(p => p.dag > eerder(nu.dag, maanden)) : alles, punten = groepeer(deel, per());
   grafiek(punten);
-  $('uiterst').hidden = $('alles').hidden = false; $('uiterst-kop').textContent = maanden ? `Sinds ${datum(deel[0].dag)}` : 'Sinds 2006';
+  $('uiterst').hidden = false; $('uiterst-kop').textContent = maanden ? `Sinds ${datum(deel[0].dag)}` : 'Sinds 2006';
   $('uiterst-rijen').replaceChildren(...S.map(s => { const { laag, hoog } = uitersten(deel, s); return el('tr', {}, el('th', { scope: 'row', textContent: SOORTEN[s][0] }), ...[laag, hoog].map(p => el('td', {}, euro(p[s]), el('small', { textContent: datum(p.dag) })))); }));
-  $('per').textContent = { dag: 'Dag', week: 'Week, gemiddeld', maand: 'Maand, gemiddeld' }[per()];
-  $('tabel').replaceChildren(...[...punten].reverse().map(p => el('tr', {}, el('th', { scope: 'row', textContent: per() === 'dag' ? datum(p.van) : naam(p) }), ...S.map(s => el('td', { textContent: p[s] ? euro(p[s]) : '' })))));
 }
 function grafiek(p) {
   const vak = $('beeld'), B = vak.clientWidth, H = innerWidth >= 920 ? 400 : 300, l = 42, o = 26, b = 10, s = (n, a, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
   const w = p.flatMap(x => S.map(k => x[k])).filter(Boolean), lijnen = as(Math.min(...w), Math.max(...w)), laag = lijnen[0], hoog = lijnen.at(-1);
   const x = i => l + 4 + i * (B - l - 10) / Math.max(1, p.length - 1), y = v => b + (H - o - b) * (1 - (v - laag) / (hoog - laag || 1)), svg = s('svg', { viewBox: `0 0 ${B} ${H}`, 'aria-hidden': 'true' });
-  for (const v of lijnen) svg.append(s('line', { x1: l, x2: B, y1: y(v), y2: y(v), stroke: 'var(--lijn)' }), s('text', { x: 0, y: y(v) + 4 }, euro(v, 2)));
+  for (const v of lijnen) svg.append(s('line', { x1: l, x2: B, y1: y(v), y2: y(v), stroke: 'var(--lijn)' }), s('text', { x: 0, y: y(v) + 4 }, euro(v)));
   const n = Math.min(p.length, Math.max(2, Math.floor((B - l) / 95))), kort = d => datum(d, maanden === 0 ? { year: 'numeric' } : maanden === 60 ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
   for (const i of new Set(Array.from({ length: n }, (_, k) => Math.round(k * (p.length - 1) / (n - 1))))) svg.append(s('text', { x: x(i), y: H - 4, 'text-anchor': i === p.length - 1 ? 'end' : i ? 'middle' : 'start' }, kort(p[i].van)));
   for (const k of [...S].reverse()) { let d = '', aan = false; p.forEach((q, i) => { if (q[k]) { d += `${aan ? 'L' : 'M'}${x(i).toFixed(1)} ${y(q[k]).toFixed(1)}`; aan = true; } else aan = false; }); svg.append(s('path', { d, fill: 'none', stroke: `var(--${k})`, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })); }
@@ -123,7 +118,7 @@ function grafiek(p) {
     const half = tip.offsetWidth / 2, ruimte = half + 14; tip.style.left = `${Math.max(half, Math.min(B - half, x(nu) + (x(nu) > B / 2 ? -ruimte : ruimte)))}px`;
   };
   vak.replaceChildren(svg, tip); wijs(nu, false);
-  vak.setAttribute('role', 'img'); vak.setAttribute('aria-label', `Lijngrafiek van de prijs van benzine, diesel en LPG, van ${naam(p[0])} tot en met ${naam(p.at(-1))}. Alle prijzen staan in de tabel eronder.`);
+  vak.setAttribute('role', 'img'); vak.setAttribute('aria-label', `Lijngrafiek van de prijs van benzine, diesel en LPG, van ${naam(p[0])} tot en met ${naam(p.at(-1))}. De laagste en hoogste prijs staan eronder.`);
   vak.onpointermove = vak.onpointerdown = e => wijs(Math.round((e.clientX - vak.getBoundingClientRect().left - l - 4) / (B - l - 10) * (p.length - 1)));
   vak.onpointerleave = vak.onblur = () => wijs(p.length - 1, false); vak.onfocus = () => vak.matches(':focus-visible') && wijs(nu);
   vak.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); wijs(nu + d); } };

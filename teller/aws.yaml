@@ -3,7 +3,6 @@ Description: Trein of auto - bezoekcijfers en accounts (na aws-mail.yaml)
 Parameters:
   Site: { Type: String, Default: "https://treinofauto.renzowesterbeek.nl" }
   Afzenderdomein: { Type: String, Default: treinofauto.renzowesterbeek.nl }
-  Inlognaam: { Type: String, Default: trein-of-auto, Description: Begin van het adres van de inlogpagina }
 Resources:
   Tabel:
     Type: AWS::DynamoDB::Table
@@ -16,7 +15,7 @@ Resources:
       KeySchema: [{ AttributeName: pk, KeyType: HASH }, { AttributeName: sk, KeyType: RANGE }]
       TimeToLiveSpecification: { AttributeName: weg, Enabled: true }
 
-  # Accounts. Zelf aanmelden staat uit tot de app dat nodig heeft.
+  # Accounts. Zelf aanmelden staat uit tot de app dat nodig heeft. Inloggen gaat via het eigen scherm op /beheer; de inlogpagina van Amazon staat uit.
   Accounts:
     Type: AWS::Cognito::UserPool
     DeletionPolicy: Retain
@@ -39,21 +38,13 @@ Resources:
   Beheer:
     Type: AWS::Cognito::UserPoolGroup
     Properties: { GroupName: beheer, UserPoolId: !Ref Accounts, Description: Mag de bezoekcijfers zien }
-  Inlogadres:
-    Type: AWS::Cognito::UserPoolDomain
-    Properties: { Domain: !Ref Inlognaam, UserPoolId: !Ref Accounts, ManagedLoginVersion: 2 }
   App:
     Type: AWS::Cognito::UserPoolClient
     Properties:
       ClientName: trein-of-auto-web
       UserPoolId: !Ref Accounts
       GenerateSecret: true
-      AllowedOAuthFlowsUserPoolClient: true
-      AllowedOAuthFlows: [code]
-      AllowedOAuthScopes: [openid, email]
-      SupportedIdentityProviders: [COGNITO]
-      CallbackURLs: [!Sub "${Site}/api/terug"]
-      LogoutURLs: [!Sub "${Site}/beheer/"]
+      AllowedOAuthFlowsUserPoolClient: false
       ExplicitAuthFlows: [ALLOW_USER_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
@@ -61,9 +52,6 @@ Resources:
       AccessTokenValidity: 5
       RefreshTokenValidity: 60
       TokenValidityUnits: { IdToken: minutes, AccessToken: minutes, RefreshToken: minutes }
-  Uiterlijk:
-    Type: AWS::Cognito::ManagedLoginBranding
-    Properties: { UserPoolId: !Ref Accounts, ClientId: !Ref App, UseCognitoProvidedValues: true }
 
   Rol:
     Type: AWS::IAM::Role
@@ -98,7 +86,6 @@ Resources:
           GEHEIMEN: /trein-of-auto/geheim
           CLIENT_ID: !Ref App
           ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${Accounts}"
-          INLOG: !Sub "https://${Inlognaam}.auth.${AWS::Region}.amazoncognito.com"
   Adres:
     Type: AWS::Lambda::Url
     Properties: { TargetFunctionArn: !Ref Teller, AuthType: NONE }
