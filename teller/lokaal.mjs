@@ -20,7 +20,7 @@ const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 20
 // Nagebootste accountdienst: de code is altijd 12345678 en alleen beheer@voorbeeld.test is beheerder.
 const haal = async (u, o) => {
   if (u.endsWith('jwks.json')) return Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'proef' }] });
-  const v = JSON.parse(o.body); if (o.headers['x-amz-target'].endsWith('InitiateAuth')) return Response.json({ ChallengeName: 'EMAIL_OTP', Session: 'proef' });
+  const v = JSON.parse(o.body); if (o.headers['x-amz-target'].endsWith('SignUp')) return Response.json({}); if (o.headers['x-amz-target'].endsWith('InitiateAuth')) return Response.json({ ChallengeName: 'EMAIL_OTP', Session: 'proef' });
   const a = v.ChallengeResponses; if (a.EMAIL_OTP_CODE !== '12345678') return Response.json({ __type: 'CodeMismatchException' }, { status: 400 });
   const t = `${b({ alg: 'RS256', kid: 'proef' })}.${b({ iss: ISSUER, aud: 'proef', token_use: 'id', sub: a.USERNAME, email_verified: true, exp: Date.now() / 1000 + 300, ...(a.USERNAME === 'beheer@voorbeeld.test' && { 'cognito:groups': ['beheer'] }) })}`;
   return Response.json({ AuthenticationResult: { IdToken: `${t}.${sign('RSA-SHA256', Buffer.from(t), privateKey).toString('base64url')}` } });

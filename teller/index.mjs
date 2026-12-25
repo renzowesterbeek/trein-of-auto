@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { DynamoDBClient, UpdateItemCommand, PutItemCommand, GetItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
 import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm';
+import { CognitoIdentityProviderClient, AdminDeleteUserCommand } from '@aws-sdk/client-cognito-identity-provider';
 import { maak } from './teller.mjs';
 
 const db = new DynamoDBClient({}), TableName = process.env.TABEL, weg = () => ({ N: String(Math.floor(Date.now() / 1000) + 2 * 86400) });
@@ -26,9 +27,10 @@ const opslag = {
   },
   async leesAccount(w) {
     const x = (await db.send(new GetItemCommand({ TableName, Key: { pk: { S: 'account' }, sk: { S: w } }, ConsistentRead: true }))).Item;
-    return x ? { i: x.i.S, op: +x.op.N } : null;
+    return !x ? null : x.i ? { i: x.i.S, op: +x.op.N } : { weg: true };
   },
   bewaarAccount: (w, i, op) => db.send(new PutItemCommand({ TableName, Item: { pk: { S: 'account' }, sk: { S: w }, i: { S: i }, op: { N: String(op) } } })),
+  wisAccount: (w, tot) => db.send(new PutItemCommand({ TableName, Item: { pk: { S: 'account' }, sk: { S: w }, weg: { N: String(tot) } } })),
   async lees(a, b) {
     const uit = []; let ExclusiveStartKey;
     do {
@@ -41,5 +43,6 @@ const opslag = {
 };
 // De geheimen staan versleuteld in Parameter Store en komen nooit in de code of de instellingen van de functie.
 let klaar;
-const start = async () => maak({ opslag, env: { ...process.env, ...JSON.parse((await new SSMClient({}).send(new GetParameterCommand({ Name: process.env.GEHEIMEN, WithDecryption: true }))).Parameter.Value) } });
+const verwijderLogin = async wie => { try { await new CognitoIdentityProviderClient({}).send(new AdminDeleteUserCommand({ UserPoolId: process.env.ISSUER.split('/').at(-1), Username: wie })); } catch (e) { if (e.name !== 'UserNotFoundException') throw e; } };
+const start = async () => maak({ opslag, verwijderLogin, env: { ...process.env, ...JSON.parse((await new SSMClient({}).send(new GetParameterCommand({ Name: process.env.GEHEIMEN, WithDecryption: true }))).Parameter.Value) } });
 export const handler = async e => { try { return await (await (klaar ??= start()))(e); } catch (fout) { klaar = undefined; console.error(fout?.name); return { statusCode: 503, body: '' }; } };

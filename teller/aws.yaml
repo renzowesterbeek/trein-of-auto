@@ -15,7 +15,7 @@ Resources:
       KeySchema: [{ AttributeName: pk, KeyType: HASH }, { AttributeName: sk, KeyType: RANGE }]
       TimeToLiveSpecification: { AttributeName: weg, Enabled: true }
 
-  # Accounts. Zelf aanmelden staat uit tot de app dat nodig heeft. Inloggen gaat via het eigen scherm op /beheer; de inlogpagina van Amazon staat uit.
+  # Accounts. Iedereen kan er een maken met een mailadres; het geldt pas na de juiste code. Inloggen gaat via het eigen scherm op /beheer; de inlogpagina van Amazon staat uit.
   Accounts:
     Type: AWS::Cognito::UserPool
     DeletionPolicy: Retain
@@ -26,9 +26,9 @@ Resources:
       DeletionProtection: ACTIVE
       UsernameAttributes: [email]
       UsernameConfiguration: { CaseSensitive: false }
-      AutoVerifiedAttributes: [email]
-      UserAttributeUpdateSettings: { AttributesRequireVerificationBeforeUpdate: [email] }
-      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      AutoVerifiedAttributes: [] # de inlogcode bevestigt het mailadres; Cognito hoeft geen tweede mail te sturen
+      UserAttributeUpdateSettings: { AttributesRequireVerificationBeforeUpdate: [] }
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
       AccountRecoverySetting: { RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }] }
       EmailConfiguration: { EmailSendingAccount: DEVELOPER, From: !Sub "Trein of auto <inloggen@${Afzenderdomein}>", SourceArn: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${Afzenderdomein}" }
       Policies:
@@ -63,6 +63,7 @@ Resources:
             Version: "2012-10-17"
             Statement:
               - { Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], Resource: !GetAtt Tabel.Arn }
+              - { Effect: Allow, Action: "cognito-idp:AdminDeleteUser", Resource: !GetAtt Accounts.Arn }
               - { Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/trein-of-auto/geheim" }
               - { Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt Logboek.Arn }
   Logboek:

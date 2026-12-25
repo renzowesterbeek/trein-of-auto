@@ -32,25 +32,26 @@ main{max-width:1168px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 1
 .login .fout{margin:14px 0 0}
 .fout{color:var(--fout)!important;font-weight:600}
 .proef{margin:8px 0 0;color:var(--zacht);font-size:14px}
-.login .proef{margin:14px 0 0}
+.login .proef{margin:14px 0 0}.login p#waarom{margin-bottom:6px}.login h1{font-size:clamp(30px,8.6vw,40px);line-height:1.04;text-wrap:balance;margin-bottom:12px}
 @media(min-width:600px){main{padding-inline:24px}}
 @media(min-width:920px){main{padding-top:20px}}
 </style>
 </head>
 <body>
 <main>
-  <header class="kop"><div class="merk"><a href="../"><img src="../icon.svg" alt="">Trein of auto</a></div><nav aria-label="Pagina's"><a href="../brandstofprijzen/">Brandstofprijzen</a></nav></header>
+  <header class="kop"><div class="merk"><a href="../"><img src="../icon.svg" alt="">Trein of auto</a></div><nav aria-label="Pagina's"><a href="../brandstofprijzen/">Brandstof<span class="lang">prijzen</span></a></nav></header>
   <section class="login">
     <form id="stap-mail" novalidate>
-      <h1>Inloggen</h1>
-      <p>Vul je mailadres in. Je krijgt een code om mee in te loggen.</p>
+      <h1>Log in of maak een account</h1>
+      <p id="waarom" hidden><b>Instellingen aanpassen kan met een gratis account.</b></p>
+      <p>Vul je mailadres in, dan krijg je een code. Heb je nog geen account, dan maak je dat hiermee meteen aan.</p>
       <label for="mail">Mailadres</label>
       <input id="mail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required>
       <button class="knop" type="submit">Stuur code</button>
     </form>
     <form id="stap-code" novalidate hidden>
       <h1>Vul de code in</h1>
-      <p>Heeft <b id="naar"></b> een account, dan staat de code binnen een minuut in je mail. Kijk ook bij spam.</p>
+      <p>Binnen een minuut krijg je een code op <b id="naar"></b>. Kijk ook bij spam.</p>
       <label for="code">Code</label>
       <input id="code" class="cijfers" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required>
       <button class="knop" type="submit">Log in</button>
@@ -58,13 +59,14 @@ main{max-width:1168px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 1
     </form>
     <p class="fout" id="login-fout" role="alert" hidden></p>
     <p class="proef" id="login-proef" hidden></p>
-    <p class="proef">Accounts zijn er nu alleen op uitnodiging.</p>
+    <p class="proef">Je mailadres wordt alleen gebruikt om in te loggen.</p>
   </section>
 </main>
 <script type="module">
 const $ = id => document.getElementById(id);
 // ---------- inloggen: eerst het mailadres, dan de code ----------
-const STAPPEN = ['stap-mail', 'stap-code'], doel = new URLSearchParams(location.search).get('naar') === 'beheer' ? '../beheer/' : '../';
+const STAPPEN = ['stap-mail', 'stap-code'], naar = new URLSearchParams(location.search).get('naar'), doel = { beheer: '../beheer/', brandstofprijzen: '../brandstofprijzen/', instellingen: '../?instellingen' }[naar] ?? '../';
+if (naar === 'instellingen') $('waarom').hidden = false;
 function stap(naam, fout = '') {
   for (const s of STAPPEN) $(s).hidden = s !== naam; meldFout(fout);
   (naam === 'stap-mail' ? $('mail') : $('code')).focus({ preventScroll: true });
@@ -79,8 +81,11 @@ async function stuur(pad, o, knop, tekst) {
 async function vraagCode(knop) {
   const mail = $('mail').value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { meldFout('Vul een geldig mailadres in.'); $('mail').focus(); return; }
   const r = await stuur('/api/code', { mail }, knop, 'Code wordt verstuurd'); if (!r.ok) return meldFout(r.fout ?? 'Er ging iets mis. Probeer het opnieuw.');
-  $('naar').textContent = mail; $('code').value = ''; $('login-proef').textContent = r.proef ?? ''; $('login-proef').hidden = !r.proef; stap('stap-code');
+  $('naar').textContent = mail; $('code').value = ''; $('login-proef').textContent = r.proef ?? ''; $('login-proef').hidden = !r.proef; stap('stap-code'); wacht();
 }
+// Amazon weigert een nieuwe code als die te snel na de vorige komt.
+let teller;
+function wacht(s = 30) { const k = $('opnieuw'); clearTimeout(teller); k.disabled = s > 0; k.textContent = s ? `Nieuwe code over ${s} s` : 'Stuur nieuwe code'; if (s) teller = setTimeout(wacht, 1000, s - 1); }
 $('stap-mail').onsubmit = e => { e.preventDefault(); vraagCode(e.target.querySelector('.knop')); };
 $('opnieuw').onclick = e => vraagCode(e.target);
 $('ander-mail').onclick = () => stap('stap-mail');

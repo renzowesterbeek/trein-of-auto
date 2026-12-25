@@ -6,23 +6,24 @@ import { maak, geheugen, bronVan } from './teller/teller.mjs';
 const env = { SITE: 'https://voorbeeld.test', GEHEIM: 'proef', ISSUER: 'https://uitgever.test/pool', CLIENT_ID: 'app', CLIENT_SECRET: 'geheim', STIL: true };
 const UA = 'Mozilla/5.0 (iPhone) Mobile Safari', paar = () => generateKeyPairSync('rsa', { modulusLength: 2048 }), echt = paar(), vals = paar(), b = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 function opzet({ claim = {}, kop = {}, sleutel = echt.privateKey, ondertekend = true, stuk = false } = {}) {
-  const opslag = geheugen(), klok = { t: new Date('2026-12-25T10:00:00Z') }, vragen = []; let poort = 0;
+  const opslag = geheugen(), klok = { t: new Date('2026-12-25T10:00:00Z') }, vragen = [], leden = new Set(['ik@voorbeeld.test']), gewist = [], stil = { nu: false }; let poort = 0;
   const haal = async (u, o) => {
     vragen.push([u, o]);
     if (u.endsWith('jwks.json')) return Response.json({ keys: [{ ...echt.publicKey.export({ format: 'jwk' }), kid: 'k1' }] });
     const v = JSON.parse(o.body), actie = o.headers['x-amz-target'].split('.')[1];
-    if (actie === 'InitiateAuth') return stuk ? Response.json({ __type: 'LimitExceededException' }, { status: 400 }) : Response.json({ ChallengeName: 'EMAIL_OTP', Session: 'S'.repeat(1700) });
+    if (actie === 'SignUp') { const al = leden.has(v.Username); leden.add(v.Username); return al ? Response.json({ __type: 'UsernameExistsException' }, { status: 400 }) : Response.json({ UserConfirmed: false }); }
+    if (actie === 'InitiateAuth') return stuk || stil.nu ? Response.json({ __type: 'LimitExceededException' }, { status: 400 }) : Response.json({ ChallengeName: 'EMAIL_OTP', Session: 'S'.repeat(1700) });
     if (v.ChallengeResponses.EMAIL_OTP_CODE !== '12345678') return Response.json({ __type: 'CodeMismatchException' }, { status: 400 });
     const t = `${b({ alg: 'RS256', kid: 'k1', ...kop })}.${b({ iss: env.ISSUER, aud: 'app', token_use: 'id', sub: 'ik', email_verified: true, exp: +klok.t / 1000 + 60, 'cognito:groups': ['beheer'], ...claim })}`;
     return Response.json({ AuthenticationResult: { IdToken: `${t}.${ondertekend ? sign('RSA-SHA256', Buffer.from(t), sleutel).toString('base64url') : ''}` } });
   };
-  const h = maak({ opslag, env, haal, nu: () => klok.t });
+  const h = maak({ opslag, env, haal, nu: () => klok.t, verwijderLogin: async w => { gewist.push(w); } });
   const roep = (method, rawPath, x = {}) => h({ rawPath, requestContext: { http: { method } }, headers: x.headers ?? {}, cookies: x.cookies, queryStringParameters: x.q, body: x.body });
   const tel = (o, ip = '1.1.1.1', extra = {}) => roep('POST', '/api/tel', { headers: { origin: env.SITE, 'user-agent': UA, 'cloudfront-viewer-address': `${ip}:${1000 + poort++}`, ...extra }, body: JSON.stringify(o) });
   const post = (pad, o, x = {}) => roep('POST', pad, { headers: { origin: env.SITE, 'user-agent': UA, 'cloudfront-viewer-address': `${x.ip ?? '1.1.1.1'}:${1000 + poort++}`, ...x.headers }, cookies: x.cookies, body: JSON.stringify(o) });
   const vraag = (mail = 'Ik@Voorbeeld.test ', x) => post('/api/code', { mail }, x);
   const inloggen = async (code = '1234 5678', mail) => post('/api/inlog', { code }, { cookies: [(await vraag(mail)).cookies[0].split(';')[0]] });
-  return { opslag, klok, roep, tel, post, vraag, inloggen, vragen };
+  return { opslag, klok, roep, tel, post, vraag, inloggen, vragen, leden, gewist, stil };
 }
 const sessie = r => r.cookies.find(x => x.startsWith('__Host-toa=')).split(';')[0];
 
@@ -62,7 +63,7 @@ test('alleen een beheerder ziet cijfers; een gewoon account komt wel binnen maar
   const c = JSON.parse((await o.roep('GET', '/api/cijfers', { cookies: [sessie(r)], q: { dagen: '7' } })).body);
   assert.equal(c.totaal.bezoekers, 1); assert.equal(c.reeks.length, 7); assert.equal(c.reeks.at(-1).dag, '2026-12-25');
   for (const k of r.cookies) assert.match(k, /^__Host-.*Path=\/; .*HttpOnly; Secure; SameSite=Strict/);
-  const v = JSON.parse(o.vragen[0][1].body); assert.equal(v.AuthParameters.USERNAME, 'ik@voorbeeld.test'); assert.equal(v.AuthParameters.SECRET_HASH, createHmac('sha256', 'geheim').update('ik@voorbeeld.testapp').digest('base64')); assert.equal(o.vragen[0][0], 'https://uitgever.test/');
+  const v = JSON.parse(o.vragen[1][1].body); assert.equal(v.AuthParameters.USERNAME, 'ik@voorbeeld.test'); assert.equal(v.AuthParameters.SECRET_HASH, createHmac('sha256', 'geheim').update('ik@voorbeeld.testapp').digest('base64')); assert.equal(o.vragen[0][0], 'https://uitgever.test/');
   for (const g of [undefined, [], ['gebruikers'], 'geen-beheer', ['Beheer']]) { const x = opzet({ claim: { 'cognito:groups': g } }), f = await x.roep('GET', '/api/cijfers', { cookies: [sessie(await x.inloggen())] }); assert.equal(f.statusCode, 403); assert.doesNotMatch(f.body, /totaal/); }
 });
 test('een code aanvragen verraadt niet of het lukt en past in een koekje', async () => {
@@ -81,7 +82,7 @@ test('foute code, verlopen aanvraag en verzoeken van andere sites worden geweige
 });
 test('te veel aanvragen en pogingen worden geremd, ook vanaf wisselende adressen', async () => {
   const o = opzet(); let r; for (let i = 0; i < 16; i++) r = await o.vraag(`a${i}@b.test`); assert.equal(r.statusCode, 429); assert.equal((await o.vraag('c@b.test', { ip: '2.2.2.2' })).statusCode, 200);
-  const p = opzet(); for (let i = 0; i < 41; i++) r = await p.vraag('ik@voorbeeld.test', { ip: `3.3.3.${i}` }); assert.equal(r.statusCode, 429);
+  const p = opzet(); for (let i = 0; i < 16; i++) r = await p.vraag('ik@voorbeeld.test', { ip: `3.3.3.${i}` }); assert.equal(r.statusCode, 429);
   const q = opzet(), k = (await q.vraag()).cookies[0].split(';')[0]; const codes = []; for (let i = 0; i < 61; i++) codes.push((await q.post('/api/inlog', { code: '00000000' }, { cookies: [k], ip: `4.4.4.${i}` })).statusCode); assert.equal(codes[59], 401); assert.equal(codes[60], 429);
   assert.equal((await q.post('/api/inlog', { code: '12345678' }, { cookies: [k], ip: '5.5.5.5' })).statusCode, 429); // ook de goede code helpt dan niet meer
 });
@@ -117,4 +118,25 @@ test('instellingen horen bij één account en bevatten nooit ritten', async () =
 test('een ander account ziet jouw instellingen niet', async () => {
   const a = opzet(), s = sessie(await a.inloggen()); await a.post('/api/instellingen', { instellingen: { verbruik: 11 } }, { cookies: [s] });
   assert.equal((await a.opslag.leesAccount('ik')).i, '{"verbruik":11}'); assert.equal(await a.opslag.leesAccount('ander'), null);
+});
+test('wie nog geen account heeft, maakt het met dezelfde stap en ziet geen verschil', async () => {
+  const o = opzet({ claim: { sub: 'nieuw', 'cognito:groups': undefined } }), a = await o.vraag('nieuw@voorbeeld.test'), b2 = await o.vraag('ik@voorbeeld.test');
+  assert.deepEqual([a.statusCode, a.body], [b2.statusCode, b2.body]); assert.ok(o.leden.has('nieuw@voorbeeld.test'));
+  assert.deepEqual(o.vragen.map(x => x[1].headers['x-amz-target'].split('.')[1]), ['SignUp', 'InitiateAuth', 'SignUp', 'InitiateAuth']);
+  assert.deepEqual(Object.keys(JSON.parse(o.vragen[0][1].body)).sort(), ['ClientId', 'SecretHash', 'UserAttributes', 'Username']); // geen groep of rol mee te geven
+  const s = sessie(await o.inloggen('12345678', 'nieuw@voorbeeld.test')); assert.equal((await o.roep('GET', '/api/cijfers', { cookies: [s] })).statusCode, 403);
+  const vol = opzet(); let r; for (let i = 0; i < 501; i++) r = await vol.vraag(`x${i}@b.test`, { ip: `6.6.${i >> 8}.${i & 255}` }); assert.equal(r.statusCode, 429); assert.equal(vol.leden.size, 501);
+});
+test('een account verwijderen wist alles, ook voor nog openstaande sessies', async () => {
+  const o = opzet({ claim: { 'cognito:groups': undefined } }), s = sessie(await o.inloggen()), x = { cookies: [s] };
+  await o.post('/api/instellingen', { instellingen: { verbruik: 11 } }, x);
+  assert.equal((await o.post('/api/verwijder', {}, { ...x, headers: { origin: 'https://kwaad.test' } })).statusCode, 403); assert.equal((await o.post('/api/verwijder', {})).statusCode, 401); assert.equal(o.gewist.length, 0);
+  const r = await o.post('/api/verwijder', {}, x); assert.equal(r.statusCode, 200); assert.match(r.cookies[0], /Max-Age=0/); assert.deepEqual(o.gewist, ['ik']);
+  assert.equal((await o.roep('GET', '/api/instellingen', x)).statusCode, 401); assert.equal((await o.post('/api/instellingen', { instellingen: { verbruik: 12 } }, x)).statusCode, 401); assert.doesNotMatch(JSON.stringify(await o.opslag.leesAccount('ik')), /verbruik/);
+  const b = opzet(); assert.equal((await b.post('/api/verwijder', {}, { cookies: [sessie(await b.inloggen())] })).statusCode, 403); assert.equal(b.gewist.length, 0); // beheerder niet per ongeluk
+});
+test('een te snelle tweede aanvraag maakt de eerste code niet ongeldig', async () => {
+  const o = opzet(), k = (await o.vraag()).cookies[0].split(';')[0]; o.stil.nu = true;
+  const k2 = (await o.vraag('ik@voorbeeld.test', { cookies: [k] })).cookies[0].split(';')[0], ander = (await o.vraag('ander@voorbeeld.test', { cookies: [k] })).cookies[0].split(';')[0];
+  assert.equal((await o.post('/api/inlog', { code: '12345678' }, { cookies: [k2] })).statusCode, 200); assert.equal((await o.post('/api/inlog', { code: '12345678' }, { cookies: [ander] })).statusCode, 401);
 });

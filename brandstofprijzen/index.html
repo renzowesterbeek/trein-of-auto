@@ -53,7 +53,7 @@ footer{margin-top:36px;color:var(--zacht);font-size:13px}
 </head>
 <body>
 <main>
-  <header class="kop"><div class="merk"><a href="../"><img src="../icon.svg" alt="">Trein of auto</a></div><nav aria-label="Pagina's"><a href="./" aria-current="page">Brandstofprijzen</a></nav></header>
+  <header class="kop"><div class="merk"><a href="../"><img src="../icon.svg" alt="">Trein of auto</a></div><nav aria-label="Pagina's"><a href="./" aria-current="page">Brandstof<span class="lang">prijzen</span></a></nav><button class="log" id="log" type="button" data-basis="../" data-naar="brandstofprijzen" hidden>Log in</button></header>
   <h1>Brandstofprijzen</h1>
   <p class="peil" id="peil">Gemiddelde prijs per liter in Nederland</p>
   <dl class="prijzen" id="prijzen"></dl>
@@ -68,6 +68,7 @@ footer{margin-top:36px;color:var(--zacht);font-size:13px}
   </div></div>
   <footer>Bron: <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS, pompprijzen motorbrandstoffen per dag</a> (CC BY 4.0). <a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> op GitHub. <a href="../beheer/" rel="nofollow">Beheer</a></footer>
 </main>
+<script type="module" src="../kop.js"></script>
 <script type="module">
 import { SOORTEN, dagprijzen, eerder, opDag, groepeer, uitersten, as } from './prijzen.js';
 const $ = id => document.getElementById(id), S = Object.keys(SOORTEN), euro = x => `€ ${x.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; // hele centen

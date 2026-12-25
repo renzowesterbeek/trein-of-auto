@@ -30,7 +30,7 @@ export function schoon(x) {
   return uit;
 }
 
-export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
+export function maak({ opslag, env, haal = fetch, nu = () => new Date(), verwijderLogin = async () => {} }) {
   const site = new URL(env.SITE), eigen = site.hostname.replace(/^www\./, '');
   const teken = x => createHmac('sha256', env.GEHEIM).update(x).digest('base64url');
   const verpak = (soort, o, sec) => { const p = b64(JSON.stringify({ ...o, soort, tot: +nu() + sec * 1000 })); return `${p}.${teken(p)}`; };
@@ -84,14 +84,18 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
   // Rem per adres van de bezoeker en per mailadres; beide staan alleen als onleesbare code in de database en verdwijnen na twee dagen.
   const teveel = async (soort, wie, max) => await opslag.aantal(dagVan(nu()), `${soort}#${teken(`${soort}|${wie}`).slice(0, 22)}`) > max;
 
-  // Stap 1: code aanvragen. Het antwoord is altijd hetzelfde, dus het verraadt niet of een account bestaat.
-  async function code(e, h) {
+  // Stap 1: code aanvragen. Bestaat het account nog niet, dan wordt het hier gemaakt; het geldt pas na de juiste code.
+  // Het antwoord is altijd hetzelfde, dus het verraadt niet of een account al bestond.
+  async function code(e, h, c) {
     const mail = String(invoer(e).mail ?? '').trim().toLowerCase();
     if (mail.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return uit(400, { fout: 'Vul een geldig mailadres in.' });
-    if (await teveel('code-ip', ipVan(e, h), 15) || await teveel('code-mail', mail, 40)) return uit(429, { fout: 'Te veel aanvragen. Probeer het later opnieuw.' });
+    if (await teveel('code-ip', ipVan(e, h), 15) || await teveel('code-mail', mail, 15) || await teveel('code-alles', 'site', 500)) return uit(429, { fout: 'Te veel aanvragen. Probeer het later opnieuw.' });
+    const n = await cognito('SignUp', { Username: mail, SecretHash: hash(mail), UserAttributes: [{ Name: 'email', Value: mail }] });
+    if (n.fout && n.fout !== 'UsernameExistsException') log('account niet gemaakt', n.fout);
     const r = await cognito('InitiateAuth', { AuthFlow: 'USER_AUTH', AuthParameters: { USERNAME: mail, PREFERRED_CHALLENGE: 'EMAIL_OTP', SECRET_HASH: hash(mail) } });
     if (r.ChallengeName !== 'EMAIL_OTP' || !r.Session) log('code niet verstuurd', r.fout ?? r.ChallengeName ?? 'geen sessie');
-    return uit(200, { ok: true }, { cookies: [koek('toa-code', verpak('code', { mail, sessie: r.Session ?? '' }, 180), 180)] });
+    const oud = open('code', c['__Host-toa-code']); // vraagt iemand te snel een nieuwe code, dan blijft de vorige gelden
+    return uit(200, { ok: true }, { cookies: [koek('toa-code', verpak('code', { mail, sessie: r.Session || (oud?.mail === mail ? oud.sessie : '') }, 180), 180)] });
   }
   // Stap 2: code controleren. De rol komt uit de groep in de accountdienst; daar kan een gebruiker zelf niets aan wijzigen.
   async function inloggen(e, h, c) {
@@ -109,10 +113,18 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
 
   async function instellingen(e, c) {
     const s = account(c); if (!s) return uit(401, { fout: 'Log eerst in.' });
-    if (e.requestContext.http.method === 'GET') { const r = await opslag.leesAccount(s.wie); return uit(200, { instellingen: r ? schoon(JSON.parse(r.i)) : null, op: r?.op ?? 0 }); }
+    if (e.requestContext.http.method === 'GET') { const r = await opslag.leesAccount(s.wie); if (r?.weg) return uit(401, { fout: 'Dit account bestaat niet meer.' }); return uit(200, { instellingen: r ? schoon(JSON.parse(r.i)) : null, op: r?.op ?? 0 }); }
     if (await teveel('bewaar', s.wie, 500)) return uit(429, { fout: 'Te vaak bewaard. Probeer het later opnieuw.' });
+    if ((await opslag.leesAccount(s.wie))?.weg) return uit(401, { fout: 'Dit account bestaat niet meer.' });
     const i = schoon(invoer(e).instellingen); if (!Object.keys(i).length) return uit(400, { fout: 'Geen geldige instellingen.' });
     const op = +nu(); await opslag.bewaarAccount(s.wie, JSON.stringify(i), op); return uit(200, { op });
+  }
+  // Verwijdert het account met alles wat erin staat. Er blijft alleen een kenmerk zonder naam over tot oude sessies zijn verlopen.
+  async function verwijder(c) {
+    const s = account(c); if (!s) return uit(401, { fout: 'Log eerst in.' });
+    if (s.beheer === true) return uit(403, { fout: 'Een beheerdersaccount verwijder je in AWS.' });
+    await opslag.wisAccount(s.wie, Math.floor(+nu() / 1000) + SESSIE); await verwijderLogin(s.wie);
+    return uit(200, { ok: true }, { cookies: [koek('toa', '', 0), koek('toa-code', '', 0)] });
   }
   async function cijfers(q, c) {
     const s = account(c); if (!s) return uit(401, { fout: 'Log eerst in.' }); if (s.beheer !== true) return uit(403, { fout: 'Dit account heeft geen toegang.' }); if (!(+nu() - s.sinds < BEHEER)) return uit(401, { fout: 'Log opnieuw in.' });
@@ -131,10 +143,11 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     const weg = `${e.requestContext?.http?.method} ${(e.rawPath ?? '/').replace(/\/$/, '')}`;
     try {
       if (weg === 'POST /api/tel') return await tel(e, h);
-      if (['POST /api/code', 'POST /api/inlog', 'POST /api/uit', 'POST /api/instellingen'].includes(weg) && h.origin !== site.origin) return uit(403, { fout: 'Niet toegestaan.' });
-      if (weg === 'POST /api/code') return await code(e, h);
+      if (['POST /api/code', 'POST /api/inlog', 'POST /api/uit', 'POST /api/instellingen', 'POST /api/verwijder'].includes(weg) && h.origin !== site.origin) return uit(403, { fout: 'Niet toegestaan.' });
+      if (weg === 'POST /api/code') return await code(e, h, c);
       if (weg === 'POST /api/inlog') return await inloggen(e, h, c);
       if (weg === 'GET /api/instellingen' || weg === 'POST /api/instellingen') return await instellingen(e, c);
+      if (weg === 'POST /api/verwijder') return await verwijder(c);
       if (weg === 'GET /api/cijfers') return await cijfers(q, c);
       if (weg === 'POST /api/uit') return uit(200, { ok: true }, { cookies: [koek('toa', '', 0), koek('toa-code', '', 0)] });
       return uit(404, { fout: 'Bestaat niet.' });
@@ -148,6 +161,7 @@ export function geheugen() {
   return {
     leesAccount: async w => accounts.get(w) ?? null,
     bewaarAccount: async (w, i, op) => { accounts.set(w, { i, op }); },
+    wisAccount: async w => { accounts.set(w, { weg: true }); },
     zout: async d => zout.get(d) ?? (zout.set(d, b64(randomBytes(24))), zout.get(d)),
     aantal: async (d, w) => { const k = d + w; aantal.set(k, (aantal.get(k) ?? 0) + 1); return aantal.get(k); },
     eerste: async (d, w, s) => { const k = d + w + s; if (gezien.has(k)) return false; gezien.add(k); return true; },
