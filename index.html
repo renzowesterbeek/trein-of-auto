@@ -3,14 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Trein of auto</title>
-<meta name="robots" content="noindex">
-<meta name="description" content="Vergelijk per rit de trein en je eigen auto op kosten, reistijd en CO₂.">
+<title>Trein of auto? Vergelijk kosten, reistijd en CO₂ per rit</title>
+<meta name="description" content="Is de trein of de auto goedkoper? Vergelijk je rit van deur tot deur op kosten, reistijd en CO₂, met parkeren, P+R en OV-fiets. Gratis, zonder account.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Trein of auto">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1626" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M0 0h32L0 32z' fill='%23ffc917'/><path d='M32 0v32H0z' fill='%231450b4'/></svg>">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://treinofauto.renzowesterbeek.nl/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="nl_NL">
+<meta property="og:site_name" content="Trein of auto">
+<meta property="og:title" content="Trein of auto? Vergelijk kosten, reistijd en CO₂ per rit">
+<meta property="og:description" content="Is de trein of de auto goedkoper? Vergelijk je rit van deur tot deur op kosten, reistijd en CO₂, met parkeren, P+R en OV-fiets. Gratis, zonder account.">
+<meta property="og:url" content="https://treinofauto.renzowesterbeek.nl/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Trein of auto", "url": "https://treinofauto.renzowesterbeek.nl/", "description": "Is de trein of de auto goedkoper? Vergelijk je rit van deur tot deur op kosten, reistijd en CO₂, met parkeren, P+R en OV-fiets. Gratis, zonder account.", "inLanguage": "nl", "applicationCategory": "TravelApplication", "operatingSystem": "Web", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 <style>
 /* Wit papier, marineblauwe inkt. Kleur is er alleen voor de uitslag: het gele treinbord en het blauwe wegwijzerbord. */
 :root{
@@ -122,8 +129,8 @@ h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0}
 
 /* Uitslag */
 #uitslag{margin-top:20px;scroll-margin-top:16px}
-.oordeel{font-size:clamp(42px,13.4vw,58px);line-height:.98;font-weight:850;letter-spacing:-.045em;margin:0;text-wrap:balance}
-.waarom{font-size:18px;color:var(--zacht);margin:10px 0 18px;text-wrap:pretty}
+.sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.geen-ov{margin:0 0 12px}
 .borden{display:grid;grid-template-columns:1fr 1fr;column-gap:8px;font-variant-numeric:tabular-nums}
 .bord{border-radius:18px;padding:14px 13px 2px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 4;grid-template-rows:subgrid}
 .bord.trein{background:var(--geel);color:var(--op-geel)}
@@ -184,6 +191,12 @@ details[open] summary>.ic{transform:rotate(180deg)}
 .reis time{display:block;color:var(--zacht);font-weight:400;font-variant-numeric:tabular-nums}
 .reis small{display:block;font-size:13px;font-weight:400;color:var(--zacht)}
 .noot{color:var(--zacht);font-size:14px;margin:14px 0 0}
+.uitleg{margin-top:56px;max-width:620px}
+.uitleg p{margin:10px 0;color:var(--zacht);text-wrap:pretty}
+.uitleg table{width:100%;border-collapse:collapse;margin:14px 0 0;font-variant-numeric:tabular-nums}
+.uitleg :is(th,td){padding:10px 0;border-bottom:1px solid var(--lijn);text-align:right;font-weight:400}
+.uitleg th:first-child{text-align:left}.uitleg thead th{color:var(--zacht);font-size:14px}.uitleg td b{font-weight:800}
+.uitleg .noot{margin:8px 0 22px;font-size:13px}
 footer{margin-top:32px;color:var(--zacht);font-size:13px}
 footer a{color:inherit}
 
@@ -199,8 +212,9 @@ dialog .ga{margin-top:18px}
 
 @media(min-width:920px){
   main:has(#uitslag:not([hidden])){max-width:960px;display:grid;grid-template-columns:400px minmax(0,1fr);column-gap:64px;align-items:start}
-  main:has(#uitslag:not([hidden]))>:is(header,footer){grid-column:1/-1}
-  main:has(#uitslag:not([hidden]))>form{position:sticky;top:12px}
+  main:has(#uitslag:not([hidden]))>:is(header,.uitleg,footer){grid-column:1/-1}
+  main:has(#uitslag:not([hidden]))>.invoer{align-self:stretch}
+  main:has(#uitslag:not([hidden])) form{position:sticky;top:12px}
   main:has(#uitslag:not([hidden]))>#uitslag{margin-top:0}
 }
 main{overflow-x:clip} /* de borden schuiven van opzij in */
@@ -219,8 +233,6 @@ main{overflow-x:clip} /* de borden schuiven van opzij in */
 .rij.nieuw{animation:rij .32s var(--uit);overflow:clip}
 .tijd b.tik,.tijd.vak input.tik{animation:op .22s var(--uit)}
 .melding.fout{animation:schud .32s}
-.nieuw .oordeel{animation:binnen .45s var(--uit)}
-.nieuw .waarom{animation:binnen .45s .06s var(--uit) backwards}
 .nieuw .stuk{animation:binnen .45s .1s var(--uit) backwards}
 .nieuw .bord.trein{animation:links .55s .1s var(--uit) backwards}
 .nieuw .bord.auto{animation:rechts .55s .1s var(--uit) backwards}
@@ -273,7 +285,7 @@ dialog[open]::backdrop{opacity:1}
 <main>
   <header><h1>Trein of auto</h1><button class="rond" id="open-inst" type="button" aria-label="Instellingen"><svg class="ic"><use href="#ic-instellen"/></svg></button></header>
 
-  <form id="form" autocomplete="off">
+  <div class="invoer"><form id="form" autocomplete="off">
     <div class="route">
       <div class="punt"><span class="stip"></span><input id="van" aria-label="Van" placeholder="Waar vertrek je?" role="combobox" aria-expanded="false" aria-controls="van-lijst" aria-autocomplete="list" enterkeyhint="next">
         <button type="button" id="hier" aria-label="Gebruik mijn locatie"><svg class="ic"><use href="#ic-hier"/></svg></button>
@@ -316,9 +328,22 @@ dialog[open]::backdrop{opacity:1}
       </div>
     </div>
     <div class="voet"><p class="melding" id="melding" role="status" hidden></p><button class="ga" id="ga">Vergelijk</button></div>
-  </form>
+  </form></div>
 
   <section id="uitslag" aria-live="polite" hidden></section>
+
+  <section class="uitleg">
+    <h2>Is de trein of de auto goedkoper?</h2>
+    <p>Dat hangt vooral af van met hoeveel mensen je reist, wat parkeren kost en welk NS-abonnement je hebt. Een voorbeeld: een doordeweekse retour van Rotterdam Centraal naar het Domplein in Utrecht, vijf uur na vertrek weer terug, zonder abonnement.</p>
+    <table><thead><tr><td></td><th scope="col">Trein</th><th scope="col">Auto</th></tr></thead><tbody><tr><th scope="row">1 persoon</th><td><b>€ 31</b></td><td>€ 54</td></tr><tr><th scope="row">2 personen</th><td>€ 62</td><td><b>€ 54</b></td></tr></tbody></table>
+    <p class="noot">Berekend in december 2026 voor een rit in januari 2027, met een gemiddelde benzineauto en parkeren in een garage.</p>
+    <details class="vraag"><summary>Welke autokosten tellen mee?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Benzine, slijtage, onderhoud en afschrijving per kilometer, plus parkeren. De app gaat ervan uit dat je al een auto hebt. Verzekering, wegenbelasting en een parkeervergunning betaal je ook als hij stilstaat, dus die blijven buiten de vergelijking. Verbruik en kosten pas je aan bij de instellingen.</p></details>
+    <details class="vraag"><summary>Hoe nauwkeurig is de treinprijs?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Het is een schatting met de tarieftabel van NS voor de 2e klas en de spoorafstand van jouw reis. Op negen gecontroleerde trajecten zat die er hooguit 7% naast. Er zijn uitschieters: Enschede–Zwolle valt ongeveer een kwart te laag uit. Kijk voor de precieze prijs bij NS of je vervoerder. Kies je NS-abonnement, dan rekent de app dalkorting en samenreiskorting mee.</p></details>
+    <details class="vraag"><summary>Wanneer is een P+R slim?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Als het parkeren op je bestemming duur is. De app toont een P+R alleen als de hele reis minstens € 5 goedkoper is dan met de auto tot de deur.</p></details>
+    <details class="vraag"><summary>OV of OV-fiets vanaf het station?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Bij een retour rekent de app beide door en zegt welke het beste past. Een minuut reistijd telt daarbij voor 15 cent per persoon.</p></details>
+    <details class="vraag"><summary>Zitten files erin?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Actuele files zitten er niet in. In de spits rekent de app standaard 20% extra autotijd. Dat percentage kun je aanpassen.</p></details>
+    <details class="vraag"><summary>Wat gebeurt er met mijn gegevens?<svg class="ic"><use href="#ic-open"/></svg></summary><p>Je instellingen en laatste ritten blijven in je eigen browser. Om je reis te berekenen gaan de plaatsen die je invult naar de diensten onderaan deze pagina. De hosting legt vast wanneer de pagina wordt geopend en vanaf welk IP-adres. Er zijn geen cookies of advertenties.</p></details>
+  </section>
 
   <footer>Reisadvies van <a href="https://transitous.org/sources/">Transitous</a>, autoroute van <a href="https://project-osrm.org/">OSRM</a>, adressen van <a href="https://www.pdok.nl/">PDOK</a>, parkeerplekken en straattarieven van de <a href="https://opendata.rdw.nl/">RDW</a>, garage- en P+R-prijzen van gemeenten en exploitanten (<span id="peil"></span>), benzineprijs van het <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/80416ned/table">CBS</a>. Kaartgegevens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.<br><a href="https://github.com/renzowesterbeek/trein-of-auto">Broncode</a> en <a href="https://github.com/renzowesterbeek/trein-of-auto/issues">contact</a> via GitHub.</footer>
 </main>
@@ -333,7 +358,7 @@ dialog[open]::backdrop{opacity:1}
 </dialog>
 
 <script type="module">
-import { STANDAARD, ABONNEMENTEN, ABO_PRIJS, rondDelen, fietsVoor, fietsNa, kanOvFiets, kiesNaStation, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, kiesBeste, feestdag, isTrein, isStads, parkeerUren, parkeerKosten, pompprijs } from './rekenen.js';
+import { STANDAARD, ABONNEMENTEN, ABO_PRIJS, rondDelen, fietsVoor, fietsNa, kanOvFiets, kiesNaStation, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, feestdag, isTrein, isStads, parkeerUren, parkeerKosten, pompprijs } from './rekenen.js';
 import { haalZones, kiesZone, parkeerTarief, dagcode, garagesBij, garageTarief, kiesPlek, loopMin } from './parkeren.js';
 import { kiesPenr, penrKosten, fietsReis, penrScore, penrLoont, kiesMetPenr } from './penr.js';
 import { GARAGES, PENR, OVFIETS, PEILDATUM } from './plekken.js';
@@ -831,7 +856,7 @@ function teken(el, open) {
     [['Rijden', a.minRijden, false, '', 'auto'], ['Spits', a.minSpits, false, '', 'klok'], ['Parkeren', a.minParkeren, false, '', 'parkeren'], ['Lopen', a.minLopen, false, '', 'lopen']],
     [['Uit de uitlaat', a.co2Uitlaat], ['Productie benzine', a.co2Productie]], wint);
   if (L.reizen.some(r => !r)) {
-    el.innerHTML = `<h2 class="oordeel">Pak de auto.</h2><p class="waarom">Er is geen ov-reis gevonden die binnen drie uur na je ${L.reizen[0] ? 'terugreistijd' : 'vertrektijd'} begint.</p><div class="borden" aria-live="off">${autoBord(true).replace('bord auto', 'bord auto enig')}</div>`; return;
+    el.innerHTML = `<h2 class="sr">Advies: de auto</h2><p class="noot geen-ov">Er is geen ov-reis gevonden die binnen drie uur na je ${L.reizen[0] ? 'terugreistijd' : 'vertrektijd'} begint.</p><div class="borden" aria-live="off">${autoBord(true).replace('bord auto', 'bord auto enig')}</div>`; return;
   }
   const abos = abosVan(L.personen), delen = L.reizen.map(r => ovReis(r, abos)), t = tel(delen), heenNa = fietsNa(L.reizen[0]);
   t.ovfiets = L.na === 'OV' && heenNa ? ovFietsKosten(L.heen, L.retour ? L.terug : L.heen, L.personen) : 0; t.kosten = cent(t.kosten + t.ovfiets);
@@ -839,10 +864,7 @@ function teken(el, open) {
   const viaPenr = L.penr && penrTotaal(L.penr, L.heen, L.terug, abos, L.na), pr = viaPenr && penrLoont(viaPenr, a) ? viaPenr : null, opties = { trein: t, auto: a, ...(pr && { penr: pr }) };
   const ad = kiesMetPenr(opties), trein = ad.keuze === 'trein', viaPr = ad.keuze === 'penr';
   const metTrein = t.treinKm > 0, de = metTrein ? 'de trein' : 'het ov';
-  // De winnaar wordt vergeleken met de beste van de andere keuzes.
-  const tweede = kiesBeste(Object.entries(opties).filter(([k]) => k !== ad.keuze)).keuze, dan = pr ? ` dan ${{ trein: `met ${de}`, auto: 'met de auto', penr: 'via de P+R' }[tweede]}` : '';
-  const w = opties[ad.keuze], v = opties[tweede];
-  const co = Math.abs(v.co2 - w.co2), schoner = v.co2 > w.co2, abo = abos.reduce((s, x) => s + (ABO_PRIJS[x] ?? 0), 0);
+  const abo = abos.reduce((s, x) => s + (ABO_PRIJS[x] ?? 0), 0);
   const stadNaam = reizen => { const stads = reizen.flatMap(r => r.legs).filter(l => isStads(l.mode)), soorten = [...new Set(stads.map(l => MODUS(l).toLowerCase()))]; // alleen wat je echt gebruikt
     return [soorten.length ? (soorten.slice(0, -1).join(', ') + (soorten.length > 1 ? ' en ' : '') + soorten.at(-1)).replace(/^./, c => c.toUpperCase()) : 'Ander ov', stads[0] ? MODUS_ICOON(stads[0]) : 'bus']; };
   const [stad, stadIcoon] = stadNaam(L.reizen);
@@ -855,14 +877,13 @@ function teken(el, open) {
       [['Rijden', r.minRijden, false, '', 'auto'], ['Spits', r.minSpits, false, '', 'klok'], ['Parkeren', r.minParkeren, false, '', 'parkeren'], ['Trein', o.minTrein, false, '', 'trein'], [s, o.minStads, false, '', si], ['Fietsen', o.minFiets, false, '', pr.ovfiets ? 'ovfiets' : 'fiets'], ['Lopen', o.minLoop, false, '', 'lopen'], ['Wachten', o.minWacht, false, '', 'klok']],
       [['Auto', r.co2], ['Trein', o.co2Trein], [s, o.co2Stads]], viaPr);
   };
-  el.innerHTML = `<h2 class="oordeel">Pak ${trein ? de : viaPr ? 'de P+R' : 'de auto'}.</h2>
-  <p class="waarom">${verschil(w, v)} en ${kg(co)} CO₂ ${schoner ? 'minder' : 'meer'}${dan}.${ad.door === 'kosten' ? '' : ` Het prijsverschil is klein, dus de ${ad.door} gaf de doorslag.`}</p>
-  ${trein ? stationAdvies(L, abos, true) : ''}<div class="borden" aria-live="off">${bord('trein', metTrein ? 'Trein' : 'Ov',
+  el.innerHTML = `<h2 class="sr">Advies: ${trein ? de : viaPr ? 'de P+R' : 'de auto'}</h2>
+  <div class="borden" aria-live="off">${bord('trein', metTrein ? 'Trein' : 'Ov',
     [...(metTrein ? kaart : []), ['Toeslag Intercity direct', t.toeslag], [stad, t.stads], ['OV-fiets', t.ovfiets]],
     [['Trein', t.minTrein, false, '', 'trein'], [stad, t.minStads, false, '', stadIcoon], ['Fietsen', t.minFiets, false, '', t.ovfiets && !fietsVoor(L.reizen[0]) ? 'ovfiets' : 'fiets'], ['Lopen', t.minLoop, false, '', 'lopen'], ['Wachten', t.minWacht, false, '', 'klok']],
     [['Trein', t.co2Trein], [stad, t.co2Stads]], trein)}${autoBord(ad.keuze === 'auto')}${pr ? penrBord() : ''}</div>${L.penrZoekt ? '<p class="noot" role="status">Kijkt nog of een P+R goedkoper is.</p>' : ''}
   ${ongebruikt.length ? `<p class="noot">De fiets ${ongebruikt.join(' en ')} levert bij deze rit geen betere reis op en is niet gebruikt.</p>` : ''}
-  ${pr ? `<h3 class="via">Met ${de}</h3>` : ''}${trein ? '' : stationAdvies(L, abos, false)}${reisDetails(L.reizen, open)}
+  ${pr ? `<h3 class="via">Met ${de}</h3>` : ''}${stationAdvies(L, abos, trein)}${reisDetails(L.reizen, open)}
   ${pr ? `<h3 class="via">Via ${esc(L.penr.p.naam)}</h3>${reisDetails(penrStukken(L.penr, L), open)}` : ''}
   ${pr?.park.kaart ? `<p class="noot">Het lage P+R-tarief krijg je alleen als je met een ov-chipkaart of ov-kaartje reist${L.penr.p.tarief.s === 'adam' || L.penr.p.tarief.s === 'utr' ? ' en in het centrum incheckt voor de terugreis' : ''}. Met je bankpas inchecken geeft geen korting.</p>` : ''}
   <p class="noot">De treinprijs is een schatting: de officiële NS-tabel, toegepast op ongeveer ${Math.round(t.treinKm)} km spoor. Actuele files zitten er niet in.${feest.length ? ` ${feest.join(' en ')}: NS rekent de hele dag daltarief.` : ''} Verzekering, wegenbelasting en parkeervergunning tellen niet mee: die betaal je ook als de auto stilstaat.${abo ? ` De vaste abonnementskosten (${eur(abo)} per maand${abos.filter(x => ABO_PRIJS[x]).length > 1 ? ' samen' : ''}) zitten niet in de treinprijs.` : ''}${delen.some(d => d.onbekend) ? ' De veerpont in deze reis is niet meegerekend.' : ''}</p>`;
