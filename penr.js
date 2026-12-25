@@ -35,8 +35,8 @@ export function penrKosten(t, aankomst, vertrek, { trein, ov, personen, naar }) 
 
 // Welk terrein het beste is: kosten, met 15 cent per minuut reistijd zodat een veel tragere route niet voor een paar dubbeltjes wint.
 export const penrScore = t => t.kosten + t.minuten * .15;
-// Een P+R komt alleen in beeld als hij echt goedkoper is dan met de auto naar je bestemming.
-export const PENR_VERSCHIL = 5; // euro voor de hele reis
+// Een P+R komt in beeld zodra hij goedkoper is dan met de auto naar je bestemming.
+export const PENR_VERSCHIL = 1; // euro voor de hele reis
 export const penrLoont = (penr, auto) => auto.kosten - penr.kosten >= PENR_VERSCHIL - 1e-9;
 // P+R als advies: ruim een half uur langer onderweg moet minstens 10 euro schelen met de beste andere keuze.
 export function kiesMetPenr({ penr, ...rest }) {

@@ -45,9 +45,9 @@ test('beste van drie: kosten, dan tijd, dan uitstoot', () => {
   assert.deepEqual(kiesBeste([['a', o(16, 95, 9)], ['b', o(15, 100, 5)], ['c', o(16.5, 98, 2)]]), { keuze: 'c', door: 'uitstoot' });
 });
 
-test('P+R alleen in beeld als hij minstens 5 euro goedkoper is dan de auto', () => {
+test('P+R in beeld zodra hij minstens 1 euro goedkoper is dan de auto', () => {
   assert.equal(penrLoont({ kosten: 20 }, { kosten: 60 }), true);
-  assert.equal(penrLoont({ kosten: 55 }, { kosten: 60 }), true);
-  assert.equal(penrLoont({ kosten: 55.01 }, { kosten: 60 }), false);
+  assert.equal(penrLoont({ kosten: 59 }, { kosten: 60 }), true);
+  assert.equal(penrLoont({ kosten: 59.01 }, { kosten: 60 }), false);
   assert.equal(penrLoont({ kosten: 95.52 }, { kosten: 92.19 }), false);
 });
