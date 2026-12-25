@@ -1,4 +1,4 @@
-// Proef op je eigen computer: node teller/lokaal.mjs, dan http://localhost:4331/beheer.html
+// Proef op je eigen computer: node teller/lokaal.mjs, dan http://localhost:4331/beheer/
 // Met een nagebootste accountdienst en voorbeeldcijfers. Luistert alleen op deze computer.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -30,14 +30,15 @@ http.createServer(async (q, r) => {
     const links = [['Beheerder', 1], ['Gewoon account', 0]].map(([naam, beheer]) => { const code = Math.random().toString(36).slice(2); codes.set(code, { beheer, nonce: u.searchParams.get('nonce') }); return `<p><a href="/api/terug?code=${code}&amp;state=${encodeURIComponent(u.searchParams.get('state'))}">${naam}</a>`; });
     r.writeHead(200, { 'content-type': SOORT.html }); return r.end(`<!DOCTYPE html><meta name="viewport" content="width=device-width"><title>Proeflogin</title><body style="font:18px sans-serif;padding:24px"><h1>Proeflogin</h1><p>Hier komt online de echte inlogpagina.</p>${links.join('')}`);
   }
-  if (u.pathname === '/nep-login/logout') { r.writeHead(302, { location: '/beheer.html' }); return r.end(); }
+  if (u.pathname === '/nep-login/logout') { r.writeHead(302, { location: '/beheer/' }); return r.end(); }
   if (u.pathname.startsWith('/api/')) {
     let body = ''; for await (const d of q) body += d;
     const a = await api({ rawPath: u.pathname, requestContext: { http: { method: q.method, sourceIp: '127.0.0.1' } }, headers: q.headers, queryStringParameters: Object.fromEntries(u.searchParams), body });
     if (u.pathname === '/api/cijfers' && a.statusCode === 200) a.body = JSON.stringify({ ...JSON.parse(a.body), proef: true });
     r.writeHead(a.statusCode, { ...a.headers, ...(a.cookies && { 'set-cookie': a.cookies }) }); return r.end(a.body);
   }
-  const f = u.pathname === '/' ? 'index.html' : u.pathname.slice(1);
-  if (!/^[a-z]+\.(html|js|svg)$/.test(f)) { r.writeHead(404); return r.end(); }
-  try { const d = await readFile(new URL(`../${f}`, import.meta.url)); r.writeHead(200, { 'content-type': SOORT[f.split('.')[1]], 'cache-control': 'no-store' }); r.end(d); } catch { r.writeHead(404); r.end(); }
-}).listen(4331, '127.0.0.1', () => console.log(`${SITE}/beheer.html`));
+  if (/^\/(beheer|brandstofprijzen)$/.test(u.pathname)) { r.writeHead(301, { location: `${u.pathname}/` }); return r.end(); }
+  const f = u.pathname.slice(1) + (u.pathname.endsWith('/') ? 'index.html' : '');
+  if (!/^([a-z]+\/)?[a-z]+\.(html|js|svg)$/.test(f)) { r.writeHead(404); return r.end(); }
+  try { const d = await readFile(new URL(`../${f}`, import.meta.url)); r.writeHead(200, { 'content-type': SOORT[f.split('.').at(-1)], 'cache-control': 'no-store' }); r.end(d); } catch { r.writeHead(404); r.end(); }
+}).listen(4331, '127.0.0.1', () => console.log(`${SITE}/beheer/`));

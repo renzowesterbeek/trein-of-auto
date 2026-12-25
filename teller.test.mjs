@@ -26,11 +26,12 @@ const sessie = r => r.cookies.find(x => x.startsWith('__Host-toa=')).split(';')[
 
 test('telt bezoekers één keer per dag en vergelijkingen steeds', async () => {
   const o = opzet();
-  await o.tel({ s: 'open', b: 'www.google.nl' }); await o.tel({ s: 'open' }); await o.tel({ s: 'open' }, '2.2.2.2');
+  await o.tel({ s: 'open', b: 'www.google.nl' }); await o.tel({ s: 'open' }); await o.tel({ s: 'open', g: 'brandstof' }, '2.2.2.2');
   await o.tel({ s: 'vergelijk', w: 'trein', r: true, p: 2 }); await o.tel({ s: 'vergelijk', w: 'auto', r: false, p: 1 });
   const [{ n }] = await o.opslag.lees('2026-12-25', '2026-12-25');
   assert.deepEqual([n.bezoekers, n.weergaven, n.vergelijkingen, n.vergelijkers], [2, 3, 2, 1]);
   assert.deepEqual([n['bron#Google'], n['bron#Direct'], n['app#Telefoon'], n['win#trein'], n['reis#Enkel'], n['ub#11']], [1, 1, 2, 1, 1, 2]);
+  assert.deepEqual([n['pag#Rekentool'], n['pag#Brandstofprijzen']], [2, 1]);
   o.klok.t = new Date('2026-12-25T23:30:00Z'); await o.tel({ s: 'open' }); // in Nederland al 26 december
   assert.equal((await o.opslag.lees('2026-12-26', '2026-12-26'))[0].n.bezoekers, 1);
 });
@@ -55,7 +56,7 @@ test('bronnen krijgen een herkenbare naam', () => {
 test('alleen een beheerder ziet cijfers; een gewoon account komt wel binnen maar ziet niets', async () => {
   const o = opzet(); await o.tel({ s: 'open' });
   assert.equal((await o.roep('GET', '/api/cijfers')).statusCode, 401);
-  const r = await o.inloggen(); assert.match(r.headers.location, /beheer\.html$/);
+  const r = await o.inloggen(); assert.match(r.headers.location, /voorbeeld\.test\/beheer\/$/);
   const c = JSON.parse((await o.roep('GET', '/api/cijfers', { cookies: [sessie(r)], q: { dagen: '7' } })).body);
   assert.equal(c.totaal.bezoekers, 1); assert.equal(c.reeks.length, 7); assert.equal(c.reeks.at(-1).dag, '2026-12-25');
   assert.match(r.cookies.at(-1), /HttpOnly; Secure; SameSite=Lax/);

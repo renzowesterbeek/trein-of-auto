@@ -53,7 +53,7 @@ Resources:
       AllowedOAuthScopes: [openid, email]
       SupportedIdentityProviders: [COGNITO]
       CallbackURLs: [!Sub "${Site}/api/terug"]
-      LogoutURLs: [!Sub "${Site}/beheer.html"]
+      LogoutURLs: [!Sub "${Site}/beheer/"]
       ExplicitAuthFlows: [ALLOW_USER_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true

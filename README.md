@@ -20,7 +20,8 @@ Open daarna http://localhost:4330. Tests (Node 20 of nieuwer): `npm test`.
 - `rekenen.js`: treinprijs, kortingen, autokosten, CO₂ en advies
 - `parkeren.js`: straattarieven en garages
 - `penr.js`: P+R-terreinen en hun voorwaarden
-- `beheer.html` en `teller/`: bezoekcijfers en accounts, op AWS (Lambda, DynamoDB en Cognito). Niet nodig om de app te gebruiken. Proef met voorbeeldcijfers: `node teller/lokaal.mjs`
+- `brandstofprijzen/`: grafiek met de prijs van benzine, diesel en LPG sinds 2006
+- `beheer/` en `teller/`: bezoekcijfers en accounts, op AWS (Lambda, DynamoDB en Cognito). Niet nodig om de app te gebruiken. Proef met voorbeeldcijfers: `node teller/lokaal.mjs`
 - `plekken.js`: lijst met garages en P+R's, gemaakt door `plekken-maken.py`
 
 ## Goed om te weten

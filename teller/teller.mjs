@@ -28,7 +28,7 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
   const koek = (naam, w, sec) => `__Host-${naam}=${w}; Path=/; Max-Age=${sec}; HttpOnly; Secure; SameSite=Lax`;
   const uit = (statusCode, body, extra = {}) => ({ statusCode, headers: { 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8', ...extra.headers }, ...(extra.cookies && { cookies: extra.cookies }), body: body == null ? '' : JSON.stringify(body) });
   const naar = (url, cookies) => ({ statusCode: 302, headers: { location: url, 'cache-control': 'no-store' }, cookies, body: '' });
-  const terugUrl = new URL('/api/terug', site).href, beheer = q => new URL(`/beheer.html${q ?? ''}`, site).href;
+  const terugUrl = new URL('/api/terug', site).href, beheer = q => new URL(`/beheer/${q ?? ''}`, site).href;
 
   async function tel(e, h) {
     const ua = h['user-agent'] ?? '';
@@ -41,7 +41,7 @@ export function maak({ opslag, env, haal = fetch, nu = () => new Date() }) {
     if (await opslag.aantal(dag, wie) > 200) return uit(204);
     const n = {}, plus = k => { n[k] = 1; };
     if (x?.s === 'open') {
-      plus('weergaven'); plus(`uw#${uurVan(t)}`);
+      plus('weergaven'); plus(`uw#${uurVan(t)}`); plus(x.g === 'brandstof' ? 'pag#Brandstofprijzen' : 'pag#Rekentool');
       if (await opslag.eerste(dag, wie, 'open')) { plus('bezoekers'); plus(`ub#${uurVan(t)}`); plus(`bron#${bronVan(x.b, eigen)}`); plus(`app#${apparaat(ua)}`); }
     } else if (x?.s === 'vergelijk' && ['trein', 'auto', 'penr'].includes(x.w)) {
       plus('vergelijkingen'); plus(`uv#${uurVan(t)}`); plus(`win#${x.w}`); plus(x.r ? 'reis#Retour' : 'reis#Enkel');

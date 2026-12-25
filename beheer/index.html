@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1626" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
 <style>
 :root{--grond:#fff;--vlak:#f1f4f9;--inkt:#0c1b3a;--op-inkt:#fff;--zacht:#56627a;--lijn:#e1e6ee;--reeks:#1450b4;--fout:#b3261e;--goed:#0b6b3a;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--grond:#0e1626;--vlak:#19243b;--inkt:#f0f3fa;--op-inkt:#0e1626;--zacht:#a3aec4;--lijn:#293650;--reeks:#6f9bff;--fout:#ff9d85;--goed:#6fd3a0}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--grond);color:var(--inkt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:960px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 40px}
+main{max-width:1168px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 40px}
 button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--reeks);outline-offset:2px}
 header{display:flex;justify-content:space-between;align-items:center;min-height:44px}
@@ -48,7 +48,9 @@ table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:14px;font
 th,td{padding:7px 0;border-top:1px solid var(--lijn);text-align:right;font-weight:400}th:first-child{text-align:left}thead th{color:var(--zacht);border:0}
 .zelf{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;font-weight:600}.zelf input{width:22px;height:22px;accent-color:var(--reeks)}
 .noot{color:var(--zacht);font-size:13px;margin:12px 0 0;max-width:62ch;text-wrap:pretty}
+@media(min-width:600px){main{padding-inline:24px}}
 @media(min-width:720px){.tegels{grid-template-columns:repeat(4,1fr)}.lijsten{grid-template-columns:1fr 1fr;gap:34px 48px}}
+@media(min-width:920px){main{padding-top:20px}.beeld svg{height:320px}.lijsten{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -119,7 +121,7 @@ function teken() {
   $('tabel').replaceChildren(...[...p].reverse().map(x => el('tr', {}, el('th', { scope: 'row', textContent: x.lang }), ...Object.keys(MAAT).map(m => el('td', { textContent: nl(x[m]) })))));
   const groep = (g, namen = {}) => Object.entries(t).filter(([k]) => k.startsWith(`${g}#`)).map(([k, n]) => [namen[k.slice(g.length + 1)] ?? k.slice(g.length + 1), n]);
   const P = { 1: '1 persoon' }; for (const i of [2, 3, 4, 5]) P[i] = `${i} personen`;
-  $('lijsten').replaceChildren(lijst('Wat het advies was', groep('win', { trein: 'Trein', auto: 'Auto', penr: 'P+R' })), lijst('Waar bezoekers vandaan komen', groep('bron')), lijst('Apparaat', groep('app')), lijst('Reis', groep('reis')), lijst('Aantal personen', groep('pers', P), false),
+  $('lijsten').replaceChildren(lijst('Wat het advies was', groep('win', { trein: 'Trein', auto: 'Auto', penr: 'P+R' })), lijst('Waar bezoekers vandaan komen', groep('bron')), lijst('Welke pagina', groep('pag')), lijst('Apparaat', groep('app')), lijst('Reis', groep('reis')), lijst('Aantal personen', groep('pers', P), false),
     lijst('Verder', [['Op "Reken hiermee" getikt', t.advies ?? 0], ['Vergelijking mislukt', t.fouten ?? 0]], false, false));
 }
 function lijst(titel, rijen, sorteer = true, deel = true) {
@@ -128,7 +130,7 @@ function lijst(titel, rijen, sorteer = true, deel = true) {
   return el('section', {}, el('h2', { textContent: titel }), ...(rijen.length ? rijen.map(([n, w]) => { const i = el('i'); i.style.width = `${w / top * 100}%`; return el('div', { className: 'staaf' }, el('span', { textContent: n }), el('b', { textContent: deel && som ? `${Math.round(w / som * 100)}%` : nl(w), title: nl(w) }), ...(deel ? [i] : [])); }) : [el('p', { className: 'leeg', textContent: 'Nog geen cijfers in deze periode.' })]));
 }
 function grafiek(p) {
-  const vak = $('beeld'), B = vak.clientWidth, H = 240, l = 34, o = 24, b = 10, s = (n, a, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
+  const vak = $('beeld'), B = vak.clientWidth, H = innerWidth >= 920 ? 320 : 240, l = 34, o = 24, b = 10, s = (n, a, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
   const hoog = Math.max(4, ...p.map(x => x[maat])), ruw = hoog / 4, m10 = 10 ** Math.floor(Math.log10(ruw)), stap = Math.max(1, [1, 2, 5, 10].find(f => f * m10 >= ruw) * m10), max = Math.ceil(hoog / stap) * stap;
   const x = i => p.length === 1 ? (l + B) / 2 : l + 6 + i * (B - l - 12) / (p.length - 1), y = w => b + (H - o - b) * (1 - w / max), svg = s('svg', { viewBox: `0 0 ${B} ${H}`, 'aria-hidden': 'true' });
   for (let w = 0; w <= max + 1e-9; w += stap) svg.append(s('line', { x1: l, x2: B, y1: y(w), y2: y(w), stroke: 'var(--lijn)' }), s('text', { x: l - 8, y: y(w) + 4, 'text-anchor': 'end' }, nl(w)));
