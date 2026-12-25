@@ -213,7 +213,12 @@ dialog{border:0;background:var(--grond);color:inherit;width:100%;max-width:460px
 dialog::backdrop{background:rgba(6,13,29,.55)}
 dialog p{margin:2px 0 8px;color:var(--zacht)}
 dialog .rij>label{flex:1 1 auto}
-dialog .rij input{width:92px;flex:none}
+dialog .rij input{width:76px;flex:none}
+.groep{min-width:0;margin:18px 0 0;padding:0;border:0}
+.groep legend{padding:0;font-size:17px;font-weight:800;letter-spacing:-.015em}
+.groep .rij{gap:8px;min-height:50px}.groep .rij input{height:48px}
+.eenheid{flex:none;width:86px;color:var(--zacht);font-size:14px;white-space:nowrap}
+dialog .samen{margin:10px 0 0;color:var(--inkt);font-size:14px;font-weight:600}
 dialog .acc{margin-top:10px;padding-top:14px;border-top:1px solid var(--lijn);color:var(--zacht);font-size:14px;text-wrap:pretty}
 .acc :is(a,button){display:inline;padding:8px 0;border:0;background:none;color:var(--inkt);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 dialog .ga{margin-top:18px}
@@ -951,20 +956,28 @@ async function haalPompprijs() {
   if ($('inst').open) tekenBenzine();
 }
 const komma = x => String(x).replace('.', ',');
-const VELDEN = [
-  ['verbruik', 'Verbruik, km per liter'], ['benzine', 'Benzine, € per liter'],
-  ['kmJaar', 'Kilometers per jaar'], ['slijtage', 'Banden en slijtage, € per km'],
-  ['onderhoud', 'Onderhoud, € per jaar'], ['onderhoudKm', 'Deel onderhoud per km, %'],
-  ['afschrijving', 'Afschrijving, € per jaar'],
-  ['fietsMax', 'Maximaal fietsen, min per stuk'],
-  ['parkeerMin', 'Parkeren, min per rit'], ['spitsExtra', 'Extra autotijd in de spits, %'],
+const GROEPEN = [
+  ['Benzine', [['verbruik', 'Verbruik', 'km per liter'], ['benzine', 'Prijs', '€ per liter']]],
+  ['Auto', [['kmJaar', 'Gereden', 'km per jaar'], ['onderhoud', 'Onderhoud', '€ per jaar'], ['onderhoudKm', 'Waarvan door rijden', '%'], ['afschrijving', 'Afschrijving', '€ per jaar'], ['slijtage', 'Banden en slijtage', '€ per km']]],
+  ['Reistijd', [['parkeerMin', 'Parkeren', 'min per rit'], ['spitsExtra', 'Extra in de spits', '%'], ['fietsMax', 'Fietsen, hooguit', 'min per keer']]],
 ];
+const VELDEN = GROEPEN.flatMap(g => g[1]);
+// Grote bedragen en kilometers krijgen een punt bij duizendtallen. Alleen daar is een punt een duizendtal; elders mag hij ook een komma zijn.
+const GROOT = ['kmJaar', 'onderhoud', 'afschrijving'];
+const toonVeld = (k, v) => GROOT.includes(k) ? v.toLocaleString('nl-NL', { maximumFractionDigits: 2 }) : komma(v);
+const leesVeld = k => { const v = $('i-' + k).value.trim(); return getal(GROOT.includes(k) && /^\d{1,3}(\.\d{3})+(,\d*)?$/.test(v) ? v.replaceAll('.', '') : v); };
 function tekenInst(s) {
-  $('inst-velden').innerHTML = VELDEN.map(([k, n]) => `<div class="rij"><label for="i-${k}">${n}${k === 'benzine' ? '<small id="benzine-bron"></small>' : ''}</label><input id="i-${k}" inputmode="decimal" value="${esc(komma(s[k]))}"></div>`).join('');
-  const b = $('i-benzine'); b.dataset.auto = s.benzineZelf ? '' : 1; b.setAttribute('aria-describedby', 'benzine-bron');
+  $('inst-velden').innerHTML = GROEPEN.map(([groep, velden]) => `<fieldset class="groep"><legend>${groep}</legend>${velden.map(([k, n, eenheid]) => `<div class="rij"><label for="i-${k}">${n}${k === 'benzine' ? '<small id="benzine-bron"></small>' : ''}</label><input id="i-${k}" inputmode="decimal" value="${esc(toonVeld(k, s[k]))}" aria-describedby="e-${k}"><span class="eenheid" id="e-${k}">${eenheid}</span></div>`).join('')}${groep === 'Auto' ? '<p class="samen" id="per-km" role="status"></p>' : ''}</fieldset>`).join('');
+  for (const k of GROOT) $('i-' + k).onchange = e => { if (e.target.value.trim()) e.target.value = toonVeld(k, leesVeld(k)); };
+  tekenPerKm(); const b = $('i-benzine'); b.dataset.auto = s.benzineZelf ? '' : 1; b.setAttribute('aria-describedby', 'e-benzine benzine-bron');
   b.oninput = () => { b.dataset.auto = b.value.trim() ? '' : 1; tekenBenzine(true); };
   b.onblur = () => { if (b.dataset.auto) tekenBenzine(); };
   tekenBenzine();
+}
+// Wat de velden onder Auto samen per kilometer kosten, zodat je meteen ziet wat een wijziging doet.
+function tekenPerKm() {
+  const i = { ...inst }; for (const [k] of GROEPEN[1][1]) i[k] = leesVeld(k); if (!i.kmJaar) i.kmJaar = STANDAARD.kmJaar;
+  const a = autoRit(1000, 0, new Date(2026, 0, 3, 12), i); $('per-km').textContent = `Samen ${eur((a.slijtage + a.onderhoud + a.afschrijving) / 1000)} per km, naast benzine`;
 }
 // Zonder eigen prijs staat hier altijd de CBS-prijs; wie iets typt, overschrijft hem en kan met één tik terug.
 function tekenBenzine(typt = false) {
@@ -1017,12 +1030,12 @@ function tekenAccount(vraag = false) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - gehaald > 60000) gelijkMaken(); });
 addEventListener('online', gelijkMaken);
 // Instellingen aanpassen kan alleen met een account; zonder account rekent de app met de standaard.
-function openInst() { if (!ingelogd()) return naarInloggen('instellingen'); const velden = $('inst-velden'); let getypt = false; velden.oninput = () => { getypt = true; }; tekenInst(inst); tekenAccount(); $('inst').showModal(); haalPompprijs(); gelijkMaken().then(() => { if ($('inst').open && !getypt) tekenInst(inst); }); } // net op een ander apparaat gewijzigd
+function openInst() { if (!ingelogd()) return naarInloggen('instellingen'); const velden = $('inst-velden'); let getypt = false; velden.oninput = () => { getypt = true; tekenPerKm(); }; tekenInst(inst); tekenAccount(); $('inst').showModal(); haalPompprijs(); gelijkMaken().then(() => { if ($('inst').open && !getypt) tekenInst(inst); }); } // net op een ander apparaat gewijzigd
 $('open-inst').onclick = openInst;
 $('herstel').onclick = () => tekenInst({ ...STANDAARD, benzine: benzineAuto(), benzineZelf: false });
 $('inst-form').onsubmit = () => {
   const n = { ...inst };
-  for (const [k] of VELDEN) n[k] = getal($('i-' + k).value);
+  for (const [k] of VELDEN) n[k] = leesVeld(k);
   for (const k of ['verbruik', 'kmJaar']) if (!n[k]) n[k] = STANDAARD[k]; // delen door nul voorkomen
   n.benzineZelf = n.benzine > 0 && !$('i-benzine').dataset.auto;
   if (!n.benzineZelf) n.benzine = benzineAuto();
