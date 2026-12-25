@@ -201,10 +201,11 @@ export function autoRit(km, minuten, vertrek, s) {
   };
 }
 
-// Een fietsstuk telt alleen als het direct op een trein aansluit (lopen op het station mag ertussen).
+// Een fiets staat bij een station van trein of metro. Bij een losse bus- of tramhalte telt hij niet mee; lopen op het station mag ertussen.
+export const vanStation = m => isTrein(m) || m === 'SUBWAY';
 export function fietsBijTrein(it) {
   const l = it.legs.filter(x => x.mode !== 'WALK');
-  return l.every((x, i) => x.mode !== 'BIKE' || isTrein((i ? l[i - 1] : l[i + 1])?.mode));
+  return l.every((x, i) => x.mode !== 'BIKE' || vanStation((i ? l[i - 1] : l[i + 1])?.mode));
 }
 export const fietsVoor = it => it.legs[0]?.mode === 'BIKE' ? it.legs[0] : null;
 export const fietsNa = it => it.legs.length > 1 && it.legs.at(-1).mode === 'BIKE' ? it.legs.at(-1) : null;

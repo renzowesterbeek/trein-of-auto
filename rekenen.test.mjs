@@ -51,9 +51,12 @@ test('polyline heen: bekend voorbeeld', () => assert.deepEqual(r.decodeer('_p~iF
 const fiets = (a, b, t, min) => ({ ...leg('BIKE', a, b, t), duration: min * 60, endTime: new Date(+t + min * 6e4).toISOString() });
 const maak = (legs, van, tot, transfers = 0) => ({ legs, transfers, startTime: van.toISOString(), endTime: tot.toISOString(), duration: (tot - van) / 1000 });
 const na = (d, m) => new Date(+d + m * 6e4), T = (a, b, t) => leg('REGIONAL_RAIL', a, b, t, 'NS');
-test('fiets telt alleen bij een trein', () => {
+test('fiets telt bij een trein of metro, niet bij een losse halte', () => {
   assert.ok(r.fietsBijTrein({ legs: [fiets(X, R, di10, 10), T(R, S, di10), fiets(S, X, di10, 5)] }));
   assert.ok(!r.fietsBijTrein({ legs: [fiets(X, R, di10, 3), leg('BUS', R, S, di10), T(R, S, di10)] }));
+  assert.ok(r.fietsBijTrein({ legs: [leg('BUS', X, R, di10), leg('SUBWAY', R, S, di10), fiets(S, X, di10, 9)] })); // Ilpendam–Noordhollandstraat: metro naar Zuid, dan fietsen
+  assert.ok(r.fietsBijTrein({ legs: [fiets(X, R, di10, 9), leg('WALK', R, R, di10), leg('SUBWAY', R, S, di10)] }));
+  assert.ok(!r.fietsBijTrein({ legs: [leg('SUBWAY', R, S, di10), leg('TRAM', S, X, di10), fiets(X, R, di10, 2)] }));
 });
 test('terugreis krijgt de fietsstukken omgekeerd terug', () => {
   const heen = maak([fiets(X, R, di10, 10), T(R, S, na(di10, 10)), fiets(S, X, na(di10, 40), 5)], di10, na(di10, 45));

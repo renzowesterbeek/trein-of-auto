@@ -381,7 +381,7 @@ dialog[open]::backdrop{opacity:1}
 </dialog>
 
 <script type="module">
-import { STANDAARD, ABONNEMENTEN, rondDelen, fietsVoor, fietsNa, kanOvFiets, kiesNaStation, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, feestdag, isTrein, isStads, parkeerUren, parkeerKosten, pompprijs } from './rekenen.js';
+import { STANDAARD, ABONNEMENTEN, rondDelen, fietsVoor, fietsNa, kanOvFiets, kiesNaStation, vanStation, metFietsTerug, ovFietsKosten, ovReis, autoRit, besteReis, tel, feestdag, isTrein, isStads, parkeerUren, parkeerKosten, pompprijs } from './rekenen.js';
 import { haalZones, kiesZone, parkeerTarief, dagcode, garagesBij, garageTarief, kiesPlek, loopMin } from './parkeren.js';
 import { ingelogd, naarInloggen, tekenKop } from './kop.js';
 import { kiesPenr, penrKosten, fietsReis, penrScore, penrLoont, kiesMetPenr } from './penr.js';
@@ -411,10 +411,10 @@ if (!inst.benzineZelf) inst.benzine = benzineAuto();
 let personen = 1;
 const plek = { van: null, naar: null };
 
-async function haal(url, ms = 20000) {
-  const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
+async function haal(url, ms = 20000, lopend = null) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms); lopend?.add(stop);
   try { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw new Error('status ' + r.status); return await r.json(); }
-  finally { clearTimeout(t); }
+  finally { clearTimeout(t); lopend?.delete(stop); }
 }
 
 // ---------- plaatsen zoeken ----------
@@ -689,15 +689,18 @@ async function plan(a, b, t, voor, na) {
   for (const k in q) u.searchParams.set(k, q[k]);
   // Dezelfde vraag binnen een kwartier (andere parkeerplek, nog eens vergelijken) hoeft niet opnieuw naar de server.
   const oud = gevraagd.get(u.href); if (oud && Date.now() - oud.t < 9e5) return oud.reizen;
-  const reizen = (await inRij(() => haal(u))).itineraries ?? [];
+  const reizen = (await inRij(() => haal(u, 20000, rij.lopend))).itineraries ?? [];
   gevraagd.set(u.href, { t: Date.now(), reizen }); return reizen;
 }
 const gevraagd = new Map();
 // De gratis reisplanner remt af of weigert bij een piek aan aanvragen: hooguit drie tegelijk en na een weigering nog één poging.
-const rij = { bezig: 0, wacht: [] };
+const rij = { bezig: 0, wacht: [], lopend: new Set() };
+// Wat nog liep of wachtte voor een vorige rit of keuze, hoeft niet meer.
+function maakRijLeeg() { for (const stop of rij.wacht.splice(0)) stop(false); for (const stop of rij.lopend) stop.abort(); }
 async function inRij(doe) {
-  if (rij.bezig >= 3) await new Promise(r => rij.wacht.push(r)); else rij.bezig++;
-  try { return await doe().catch(async () => { await new Promise(r => setTimeout(r, 1200)); return doe(); }); }
+  if (rij.bezig < 3) rij.bezig++; else if (await new Promise(r => rij.wacht.push(r)) === false) throw new Error('vervallen');
+  const deze = ronde;
+  try { return await doe().catch(async e => { if (deze !== ronde) throw e; await new Promise(r => setTimeout(r, 1200)); return doe(); }); }
   finally { const volgende = rij.wacht.shift(); if (volgende) volgende(); else rij.bezig--; }
 }
 // Een OV-fiets telt alleen mee op een station waar je er een kunt huren.
@@ -705,7 +708,7 @@ const beste = (its, t, na) => besteReis(na === 'OV' ? its.filter(i => kanOvFiets
 // Heenreis: met de gekozen fietsen, en zonder, zodat de fiets alleen meedoet als hij helpt.
 async function heenreis(a, b, t, voor, na) {
   const fv = voor === 'BIKE', fn = na !== 'WALK';
-  const soorten = [[fv, fn], ...(fv && fn ? [[true, false]] : []), ...(fv || fn ? [[false, false]] : [])];
+  const soorten = [[fv, fn], ...(fv && fn ? [[true, false], [false, true]] : []), ...(fv || fn ? [[false, false]] : [])];
   const r = await Promise.allSettled(soorten.map(([v, n]) => plan(a, b, t, v, n)));
   if (r.every(x => x.status === 'rejected')) throw new Error('ov');
   return beste(r.flatMap(x => x.value ?? []), t, na);
@@ -714,7 +717,7 @@ async function heenreis(a, b, t, voor, na) {
 async function vanafStation(van, naar, heen, terug, voor) {
   const reis = async met => {
     const r = await Promise.allSettled((voor === 'BIKE' ? [true, false] : [false]).map(v => plan(van, naar, heen, v, met)));
-    const h = besteReis(r.flatMap(x => x.value ?? []).filter(i => !!fietsNa(i) === met && i.legs.some(l => isTrein(l.mode)) && kanOvFiets(i, OVFIETS)), heen);
+    const h = besteReis(r.flatMap(x => x.value ?? []).filter(i => !!fietsNa(i) === met && i.legs.some(l => vanStation(l.mode)) && kanOvFiets(i, OVFIETS)), heen);
     const t = h && await terugreis(naar, van, terug, h); return t ? [h, t] : null;
   };
   const [ov, ovfiets] = await Promise.all([reis(false), reis(true)]);
@@ -788,7 +791,7 @@ function penrTotaal({ p, wegen, aankomst, heen: h, terug: t }, vertrek, terugtij
 }
 const laatsteStop = it => it.legs.at(-1).to;
 
-let laatste = null;
+let laatste = null, ronde = 0; // wijzigt er iets tijdens het rekenen, dan telt alleen de nieuwste ronde
 let geteld = ''; // dezelfde rit opnieuw doorrekenen telt niet als nieuwe vergelijking
 $('form').onsubmit = async e => {
   e.preventDefault(); $('uitslag').hidden = true;
@@ -798,7 +801,8 @@ $('form').onsubmit = async e => {
   if (!+heen) return meld('Vul een vertrektijd in.', true);
   if (retour && !(terug > heen)) return meld('De terugreis moet na de heenreis vallen.', true);
   const { voor, na } = inst;
-  const { van, naar } = plek;
+  const { van, naar } = plek, mijn = ++ronde;
+  maakRijLeeg();
   $('ga').disabled = true; $('ga').textContent = 'Reizen worden vergeleken'; meld();
   try {
     const reis = heenreis(van, naar, heen, voor, na), heenEnTerug = reis.then(async h => [h, retour ? await terugreis(naar, van, terug, h) : null]);
@@ -807,10 +811,12 @@ $('form').onsubmit = async e => {
     const zoekStation = (retour && na !== 'BIKE' ? heenEnTerug.then(() => vanafStation(van, naar, heen, terug, voor)) : Promise.resolve(null)).catch(() => null);
     const [ov, wg] = await Promise.allSettled([ heenEnTerug,
       retour ? weg(van, naar, van) : weg(van, naar), park.klaar ]);
+    if (mijn !== ronde) return;
     if (wg.status === 'rejected') throw new Error('De autoroute is nu niet op te halen. Probeer het over een minuut opnieuw.');
     if (ov.status === 'rejected') throw new Error('Het reisadvies voor de trein is nu niet op te halen. Probeer het over een minuut opnieuw.');
     // P+R kost meer aanvragen. Is die na 2,5 seconde niet klaar, dan komt het bord er later bij.
     const traag = Symbol(), genoeg = new Promise(r => setTimeout(r, 2500, traag)), [pr, vs] = await Promise.all([zoekPenr, zoekStation].map(x => Promise.race([x, genoeg])));
+    if (mijn !== ronde) return;
     vulParkeren();
     const deze = laatste = { van, naar, heen, terug, retour, personen, voor, na, ...leesParkeren(), penr: pr === traag ? null : pr, penrZoekt: pr === traag, vanaf: vs === traag ? null : vs, reizen: retour ? ov.value : ov.value.slice(0, 1), wegen: wg.value };
     const rij = ritten().filter(x => x.naar.naam !== naar.naam || x.van.naam !== van.naam);
@@ -819,8 +825,8 @@ $('form').onsubmit = async e => {
     if (vs === traag) zoekStation.then(x => { deze.vanaf = x; if (x && laatste === deze && !$('uitslag').hidden) toon(); });
     Promise.allSettled([zoekPenr, zoekStation]).then(() => { const rit = [van.naam, naar.naam, +heen, retour && +terug, personen].join(); if (rit !== geteld) { geteld = rit; telmee('vergelijk', { w: deze.winnaar, r: retour, p: personen }); } });
     toon(true); $('uitslag').scrollIntoView({ behavior: rustig.matches ? 'auto' : 'smooth' });
-  } catch (err) { meld(err.message, true); telmee('fout'); }
-  finally { $('ga').disabled = false; $('ga').textContent = 'Vergelijk'; }
+  } catch (err) { if (mijn === ronde) { meld(err.message, true); telmee('fout'); } }
+  finally { if (mijn === ronde) { $('ga').disabled = false; $('ga').textContent = 'Vergelijk'; } }
 };
 
 const MODUS = l => isTrein(l.mode) ? 'Trein' : ({ BUS: 'Bus', COACH: 'Bus', TRAM: 'Tram', SUBWAY: 'Metro', FERRY: 'Veer' })[l.mode] ?? l.mode;
@@ -892,11 +898,11 @@ function stationAdvies(L, abos, trein) {
   const { ov, ovfiets } = L.vanaf, som = r => tel(r.map(x => ovReis(x, abos))), a = som(ov), b = som(ovfiets);
   b.kosten = cent(b.kosten + ovFietsKosten(L.heen, L.terug, L.personen));
   const keuze = kiesNaStation(a, b, L.personen), nu = fietsNa(L.reizen[0]) ? 'ovfiets' : 'ov';
-  const n = ov[0].legs.findLastIndex(l => isTrein(l.mode)), rit = ov[0].legs.slice(n + 1).find(l => !['WALK', 'BIKE'].includes(l.mode)), naam = rit && MODUS(rit).toLowerCase();
+  const trein0 = ov[0].legs.findLastIndex(l => isTrein(l.mode)), n = trein0 < 0 ? ov[0].legs.findLastIndex(l => vanStation(l.mode)) : trein0, rit = ov[0].legs.slice(n + 1).find(l => !['WALK', 'BIKE'].includes(l.mode)), naam = rit && MODUS(rit).toLowerCase();
   const station = esc((keuze === 'ov' ? ov[0].legs[n].to : fietsNa(ovfiets[0]).from).name);
   const kop = keuze === 'ovfiets' ? `Neem vanaf ${station} de OV-fiets.` : naam ? `Neem vanaf ${station} de ${naam}.` : `Loop vanaf ${station}.`;
   const uitleg = keuze === 'ovfiets' ? `${verschil(b, a)} dan ${naam ? 'met de ' + naam : 'lopen'}.` : `${verschil(a, b)} dan met de OV-fiets.`;
-  return `<aside class="stuk">${icoon(keuze === 'ovfiets' ? 'ovfiets' : rit ? MODUS_ICOON(rit) : 'lopen')}<p>${trein ? '' : 'Toch met de trein? '}<b>${kop}</b> ${uitleg}</p>${keuze === nu ? '' : `<button type="button" data-na="${keuze === 'ovfiets' ? 'OV' : 'WALK'}">Reken hiermee</button>`}</aside>`;
+  return `<aside class="stuk">${icoon(keuze === 'ovfiets' ? 'ovfiets' : rit ? MODUS_ICOON(rit) : 'lopen')}<p>${trein ? '' : trein0 < 0 ? 'Toch met het ov? ' : 'Toch met de trein? '}<b>${kop}</b> ${uitleg}</p>${keuze === nu ? '' : `<button type="button" data-na="${keuze === 'ovfiets' ? 'OV' : 'WALK'}">Reken hiermee</button>`}</aside>`;
 }
 $('uitslag').addEventListener('click', e => { const k = e.target.closest('[data-na]'); if (k) { telmee('advies'); document.querySelector(`[name=na][value=${k.dataset.na}]`).click(); } });
 function teken(el, open) {
@@ -1051,7 +1057,7 @@ function tekenAbo() {
 }
 for (const k of ['voor', 'na']) document.querySelectorAll(`[name=${k}]`).forEach(r => {
   r.checked = r.value === inst[k];
-  r.onchange = () => { inst = { ...inst, [k]: r.value }; bewaar('inst', inst); naarAccount(); if (laatste && !$('uitslag').hidden) $('form').requestSubmit(); };
+  r.onchange = () => { inst = { ...inst, [k]: r.value }; bewaar('inst', inst); naarAccount(); if ($('ga').disabled || (laatste && !$('uitslag').hidden)) $('form').requestSubmit(); };
 });
 $('abos').onchange = e => {
   const p = +e.target.dataset.p, v = e.target.value;
