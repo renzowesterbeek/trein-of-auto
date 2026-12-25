@@ -448,20 +448,32 @@ kiezer('van'); kiezer('naar');
 
 function meld(tekst, fout = false) { const m = $('melding'); m.hidden = !tekst; m.textContent = tekst ?? ''; m.classList.toggle('fout', fout); }
 
+// Een telefoon geeft eerst een ruwe schatting en daarna pas de gps-stand. Wacht daarom tot de plek op 25 meter klopt, hooguit 8 seconden na de eerste schatting.
+let stopLocatie = null;
 function locatie(zelf) {
   if (!navigator.geolocation) { if (zelf) meld('Deze browser geeft geen locatie door. Vul je vertrekpunt in.', true); return; }
-  const klaar = () => $('hier').classList.remove('zoekt');
+  stopLocatie?.();
+  const begin = $('van').value; let beste = null, klok, id, af = false;
   if (zelf) { meld('Je locatie wordt opgezocht.'); $('hier').classList.add('zoekt'); }
-  navigator.geolocation.getCurrentPosition(async p => {
-    klaar();
-    if (!zelf && (plek.van || $('van').value)) return;
-    const { latitude: lat, longitude: lon } = p.coords;
-    zet('van', { naam: 'Huidige locatie', lat, lon }); if (zelf) meld();
+  const stop = stopLocatie = () => { af = true; clearTimeout(klok); if (id != null) navigator.geolocation.clearWatch(id); $('hier').classList.remove('zoekt'); stopLocatie = null; };
+  const klaar = async () => {
+    if (af) return; stop();
+    if ($('van').value !== begin || (!zelf && plek.van)) { if (zelf) meld(); return; } // intussen zelf iets ingevuld
+    if (!beste) { if (zelf) meld('Je locatie is niet beschikbaar. Geef toestemming in de browser of vul je vertrekpunt in.', true); return; }
+    const { latitude: lat, longitude: lon, accuracy } = beste, ruw = accuracy > 100;
+    zet('van', { naam: 'Huidige locatie', lat, lon });
+    if (zelf) meld(ruw ? `Je locatie klopt op ongeveer ${accuracy < 1000 ? `${Math.round(accuracy / 50) * 50} meter` : `${Math.round(accuracy / 1000)} km`}. Controleer het vertrekpunt, of sta op je telefoon de exacte locatie toe voor je browser.` : '');
     try {
-      const d = await haal(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/reverse?rows=1&lat=${lat}&lon=${lon}`);
-      const naam = d.response.docs[0]?.weergavenaam; if (naam && plek.van?.lat === lat) zet('van', { naam, lat, lon });
+      const d = await haal(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/reverse?type=adres&rows=1&lat=${lat}&lon=${lon}`);
+      const naam = d.response.docs[0]?.weergavenaam; if (naam && plek.van?.lat === lat && plek.van.lon === lon) zet('van', { naam, lat, lon });
     } catch {}
-  }, () => { klaar(); if (zelf) meld('Je locatie is niet beschikbaar. Geef toestemming in de browser of vul je vertrekpunt in.', true); }, { timeout: 10000, maximumAge: 120000 });
+  };
+  id = navigator.geolocation.watchPosition(p => {
+    if (af) return;
+    if (!beste || p.coords.accuracy <= beste.accuracy) beste = p.coords;
+    if (beste.accuracy <= 25) klaar(); else klok ??= setTimeout(klaar, 8000);
+  }, e => { if (e.code === 1 || !beste) { if (e.code === 1) beste = null; klaar(); } }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  if (af) navigator.geolocation.clearWatch(id);
 }
 $('hier').onclick = () => locatie(true);
 let slag = 0;
